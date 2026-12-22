@@ -10,6 +10,6 @@ for(const [nom,op] of [['cel',{viewport:{width:844,height:390},deviceScaleFactor
  for(const pag of ['sonido','filtro','mov','efectos','cantos','mezcla']){await p.evaluate(x=>{S.pag=x;render()},pag);await p.waitForTimeout(150);await p.screenshot({path:`${D}/${nom}-2${pag}.png`})}
  await p.evaluate(()=>{S.edit=1;S.pag='sonido';render()});await p.waitForTimeout(150);await p.screenshot({path:`${D}/${nom}-3clarin.png`});
  await p.evaluate(()=>hojaSonidos());await p.waitForTimeout(200);await p.screenshot({path:`${D}/${nom}-4hoja.png`});
- for(const a of [3,4,1]){await p.evaluate(x=>{cierraHoja();S.edit=0;cambiaAve(x,true);S.pag='tocar';render()},a);await p.waitForTimeout(200);await p.screenshot({path:`${D}/${nom}-5ave${a}.png`})}
+ for(const a of [3,2,1]){await p.evaluate(x=>{cierraHoja();S.edit=0;cambiaAve(x,true);S.pag='tocar';render()},a);await p.waitForTimeout(200);await p.screenshot({path:`${D}/${nom}-5ave${a}.png`})}
  console.log(nom,'errores:',err.length?err:'ninguno');await c.close()}
 await b.close()})();

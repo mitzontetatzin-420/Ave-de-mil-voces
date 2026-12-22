@@ -21,9 +21,11 @@ struct Azar { uint32_t s; explicit Azar(uint32_t v = 1) : s(v ? v : 1) {} inline
   inline float f() { return (u() >> 8) * (1.f / 16777216.f); } inline float b() { return f() * 2 - 1; } };
 
 // ---------- tablas compartidas ----------
+constexpr float DN = 1e-18f;  // ruido minimo inaudible contra denormales
 constexpr int SEN = 4096;
 float tSen[SEN + 1];
-inline float sen(float fase) { float p = fase - std::floor(fase); p *= SEN; const int i = (int)p; const float t = p - i; return tSen[i] + (tSen[i + 1] - tSen[i]) * t; }
+inline float sen(float fase) { float p = (fase - std::floor(fase)) * SEN; if (!(p >= 0.f && p < (float)SEN)) p = 0.f;  // protege de 1.0 por redondeo, NaN e infinitos
+  const int i = (int)p; const float t = p - i; return tSen[i] + (tSen[i + 1] - tSen[i]) * t; }
 constexpr int VEN = 1024; float tVen[VEN + 1];   // ventana de grano (Hann)
 
 // Tablas de ondas de Guacamaya: 8 tablas x 16 cuadros x 8 niveles (uno por octava)
@@ -72,11 +74,13 @@ void hazOndas() {
 }
 
 bool listo = false;
+constexpr bool GUACAMAYA_ACTIVA = false;
 void inicia() {
   if (listo) return; listo = true;
   for (int i = 0; i <= SEN; i++) tSen[i] = (float)std::sin(2 * M_PI * i / SEN);
   for (int i = 0; i <= VEN; i++) tVen[i] = .5f - .5f * (float)std::cos(2 * M_PI * i / VEN);
-  hazOndas();
+  // las tablas de ondas solo servian a la Guacamaya, que ya no esta en la app: no se construyen (ahorra arranque)
+  if (GUACAMAYA_ACTIVA) hazOndas();
 }
 
 inline float blep(float t, float dt) { if (t < dt) { t /= dt; return t + t - t * t - 1; } if (t > 1 - dt) { t = (t - 1) / dt; return t * t + t + t + 1; } return 0; }
@@ -94,7 +98,7 @@ struct Env {
 // Un pajaro: canta silabas una tras otra segun su especie.
 struct Pajaro {
   Azar r{1}; float t = 0, dur = .1f, hueco = .1f, f0 = 1, f1 = 1, curva = 0, fase = 0, fase2 = 0, a = 0, ruido = 0, desv = 0;
-  int especie = 0, cuenta = 0, paso = 0; bool sonando = false; float am = 0, faseAm = 0, lp = 0;
+  int especie = 0, cuenta = 0, paso = 0; bool sonando = false; float am = 0, faseAm = 0, lp = 0, lr = 0;
   void nueva(float vel, float rango) {
     const float k = 1.f / vel; sonando = true; t = 0; paso++;
     switch (especie) {
@@ -107,14 +111,15 @@ struct Pajaro {
       case 6: dur = (.04f + r.f() * .05f) * k; f0 = e2(-rango * .6f); f1 = e2(rango * (.6f + r.f() * .5f)); curva = 2; hueco = (.08f + r.f() * .5f) * k; break;  // gota: zanate liquido
       default: dur = (.5f + r.f()) * k; f0 = 1; f1 = 1; curva = 0; hueco = (.02f + r.f() * .2f) * k; break;  // zumbido de colibri
     }
+    lr = std::log2(f1 / f0);  // se calcula una vez por silaba y no en cada muestra
   }
   // fb: frecuencia base en Hz. Devuelve una muestra.
   inline float muestra(float fb, float vel, float rango, float aspero, float brillo, float dt) {
     if (!sonando) { t += dt; if (t >= hueco) nueva(vel, rango); return 0; }
     const float x = t / dur; if (x >= 1) { sonando = false; t = 0; return 0; }
-    float g = curva == 1 ? std::sin(PI * x) : (curva == 2 ? x * x : x);  // forma del barrido
-    float f = fb * f0 * e2(std::log2(f1 / f0) * g) * (1 + desv);
-    float amp = std::sin(PI * std::min(1.f, x * 1.15f)); amp = std::sqrt(std::max(0.f, amp));
+    float g = curva == 1 ? sen(x * .5f) : (curva == 2 ? x * x : x);  // forma del barrido
+    float f = fb * f0 * e2(lr * g) * (1 + desv);
+    float amp = sen(std::min(1.f, x * 1.15f) * .5f); amp = std::sqrt(std::max(0.f, amp));
     float s;
     if (especie == 7) {  // alas: ruido pulsado + destellos
       faseAm += 48 * dt; ruido = r.b(); lp += (ruido - lp) * .35f; s = lp * (.5f + .5f * sen(faseAm)) * .9f; fase += f * 1.8f * dt; s += .25f * sen(fase) * (x > .8f ? 1.f : 0.f);
@@ -191,11 +196,11 @@ struct Motor {
   }
   // Un coro de pajaros sinteticos para que Tecolote tenga algo que desmenuzar sin grabar nada
   void hazBosque() {
-    auto m = std::make_shared<Muestra>(); const int n = (int)(sr * 8); m->d.assign(n, 0);
+    auto m = std::make_shared<Muestra>(); const int n = (int)(sr * 6); m->d.assign(n, 0);
     Pajaro p[10]; const int esp[10] = {2, 1, 0, 6, 3, 2, 1, 2, 0, 6}; const float fb[10] = {2600, 3400, 1900, 2200, 2900, 4100, 2300, 3100, 1500, 3700};
     for (int k = 0; k < 10; k++) { p[k].r = Azar(9001 + k * 77); p[k].especie = esp[k]; p[k].hueco = k * .17f; }
     Azar az(4242); float viento = 0, v2 = 0;
-    for (int i = 0; i < n; i++) { float s = 0; for (int k = 0; k < 10; k++) s += p[k].muestra(fb[k], 1.2f, 1.1f, 0, .3f, dt) * .28f;
+    for (int i = 0; i < n; i++) { float s = 0; for (int k = 0; k < 7; k++) s += p[k].muestra(fb[k], 1.2f, 1.1f, 0, .3f, dt) * .32f;
       viento += (az.b() - viento) * .02f; v2 += (viento - v2) * .02f; s += v2 * 1.5f * (.6f + .4f * std::sin(i * 6.2831853f / (sr * 3.7f))); m->d[i] = s; }
     float pk = 1e-6f; for (float x : m->d) pk = std::max(pk, std::fabs(x)); for (float& x : m->d) x *= .9f / pk;
     bosque = m;
@@ -318,7 +323,7 @@ void fuente(Motor& m, Capa& c, Voz& v, float f, float timbreMod, float envF, flo
       const float maxH = .5f / std::max(f * dt, 1e-6f); const int nv = lim(std::ceil(std::log2(512.f / std::max(1.f, maxH))), 0.f, (float)TN - 1);
       const float* w0 = onda(t, c0, nv), *w1 = onda(t, c0 + 1, nv);
       const float warp = (A[2] - .5f) * 2, det = e2(A[3] * A[3] * .5f / 12.f), sub = A[4], fold = A[5], d1 = f * dt, d2 = d1 * det;
-      auto lee = [&](float ph) { if (warp != 0) { ph = warp > 0 ? std::pow(ph, 1 + warp * 3) : 1 - std::pow(1 - ph, 1 - warp * 3); } const float q = ph * TL; const int i0 = (int)q; const float u = q - i0; const float a = w0[i0] + (w0[i0 + 1] - w0[i0]) * u, b = w1[i0] + (w1[i0 + 1] - w1[i0]) * u; return a + (b - a) * cu; };
+      auto lee = [&](float ph) { if (warp != 0) { ph = warp > 0 ? std::pow(ph, 1 + warp * 3) : 1 - std::pow(1 - ph, 1 - warp * 3); } const float q = lim(ph, 0.f, 1.f) * TL; const int i0 = std::min(TL - 1, std::max(0, (int)q)); const float u = q - i0; const float a = w0[i0] + (w0[i0 + 1] - w0[i0]) * u, b = w1[i0] + (w1[i0 + 1] - w1[i0]) * u; return a + (b - a) * cu; };
       for (int i = 0; i < n; i++) {
         float y = lee(v.f1) * (A[3] > .01f ? .6f : 1.f); if (A[3] > .01f) y += lee(v.f2) * .6f; y += sub * sen(v.fs) * .6f;
         if (fold > .01f) y = sen(y * (1 + fold * 3) * .25f);
@@ -359,14 +364,14 @@ void procesaCapa(Motor& m, int k, int n) {
         // estimacion lineal y luego saturacion en la entrada
         const float S = G * G * G * (v.z[0] / (1 + g)) + G * G * (v.z[1] / (1 + g)) + G * (v.z[2] / (1 + g)) + v.z[3] / (1 + g);
         const float y4 = (G4 * s[i] * calor + S) / (1 + kk * G4);
-        float u = tanhR(s[i] * calor - kk * y4);
+        float u = tanhR(s[i] * calor - kk * y4) + DN;  // DN evita numeros denormales (lentos en el navegador)
         for (int st = 0; st < 4; st++) { const float vv = (u - v.z[st]) * G; const float y = vv + v.z[st]; v.z[st] = y + vv; u = y; }
         s[i] = u * comp / std::sqrt(calor);
       }
     } else {  // variable de estado de 12 dB
       const float kq = 2 - 1.96f * reso, a1 = 1 / (1 + g * (g + kq)), a2 = g * a1, a3 = g * a2;
       for (int i = 0; i < n; i++) {
-        const float x = tanhR(s[i] * calor) / std::sqrt(calor) * 1.2f;
+        const float x = tanhR(s[i] * calor) / std::sqrt(calor) * 1.2f + DN;
         const float v3 = x - v.ic2, v1 = a1 * v.ic1 + a2 * v3, v2 = v.ic2 + a2 * v.ic1 + a3 * v3; v.ic1 = 2 * v1 - v.ic1; v.ic2 = 2 * v2 - v.ic2;
         s[i] = ftipo == 1 ? v2 : (ftipo == 2 ? v1 * kq : x - kq * v1 - v2);
       }
@@ -416,10 +421,10 @@ void procesaCapa(Motor& m, int k, int n) {
   if (p[EMEZCLA] > .001f) {
     const float meta = .02f * std::pow(75.f, p[ETIEMPO]), fb = p[ERETRO] * .92f, mx = p[EMEZCLA], br = .05f + p[EBRILLO] * .9f; const int L = (int)c.ecoL.size();
     for (int i = 0; i < n; i++) {
-      c.ecoT += (meta - c.ecoT) * .0005f; float q = c.ecoW - c.ecoT * m.sr; while (q < 0) q += L; const int i0 = (int)q; const float t = q - i0; const int i1 = (i0 + 1) % L;
+      c.ecoT += (meta - c.ecoT) * .0005f; float q = c.ecoW - c.ecoT * m.sr; while (q < 0) q += L; if (!(q >= 0)) q = 0; const int i0 = ((int)q) % L; /* el redondeo puede dar q == L */ const float t = q - i0; const int i1 = (i0 + 1) % L;
       const float yl = c.ecoL[i0] + (c.ecoL[i1] - c.ecoL[i0]) * t, yr = c.ecoR[i0] + (c.ecoR[i1] - c.ecoR[i0]) * t;
       c.ecoLp += (yr - c.ecoLp) * br; c.ecoLpR += (yl - c.ecoLpR) * br;
-      c.ecoL[c.ecoW] = tanhR(oL[i] * .7f + oR[i] * .3f + c.ecoLp * fb); c.ecoR[c.ecoW] = tanhR(c.ecoLpR * fb);
+      c.ecoL[c.ecoW] = tanhR(oL[i] * .7f + oR[i] * .3f + c.ecoLp * fb) + DN; c.ecoR[c.ecoW] = tanhR(c.ecoLpR * fb) + DN;
       oL[i] += yl * mx; oR[i] += yr * mx; c.ecoW = (c.ecoW + 1) % L;
     }
   }
@@ -429,7 +434,7 @@ void procesaCapa(Motor& m, int k, int n) {
 
 Motor* crea(float sr, uint32_t semilla) { inicia(); return new Motor(sr, semilla); }
 void destruye(Motor* m) { delete m; }
-void ponAve(Motor* m, int k, int a) { if (k < 0 || k >= CAPAS) return; a = std::clamp(a, 0, AVES - 1); if (m->c[k].ave != a) { for (auto& v : m->c[k].v) v.amp.suelta(); m->c[k].ave = a; } }
+void ponAve(Motor* m, int k, int a) { if (k < 0 || k >= CAPAS) return; a = std::clamp(a, 0, AVES - 1); if (!GUACAMAYA_ACTIVA && a == GUACAMAYA) a = QUETZAL; if (m->c[k].ave != a) { for (auto& v : m->c[k].v) v.amp.suelta(); m->c[k].ave = a; } }
 int aveDe(Motor* m, int k) { return m->c[std::clamp(k, 0, CAPAS - 1)].ave; }
 void ponParam(Motor* m, int k, int i, float v) { if (k >= 0 && k < CAPAS && i >= 0 && i < NP) m->c[k].p[i] = lim(v, 0.f, 1.f); }
 float param(Motor* m, int k, int i) { return (k >= 0 && k < CAPAS && i >= 0 && i < NP) ? m->c[k].p[i] : 0.f; }
@@ -514,7 +519,7 @@ void procesa(Motor* m, float* L, float* R, int n) {
     float h[8]; for (int j = 0; j < 8; j++) h[j] = y[j];
     for (int s = 1; s < 8; s <<= 1) for (int j = 0; j < 8; j++) if (!(j & s)) { const float a = h[j], c = h[j + s]; h[j] = a + c; h[j + s] = a - c; }
     const float inL = envL[i], inR = envR[i];
-    for (int j = 0; j < 8; j++) { const int sz = (int)m->sl[j].size(); m->sl[j][m->slW % sz] = h[j] * .35355f * fb + ((j & 1) ? inR : inL) * .5f; }
+    for (int j = 0; j < 8; j++) { const int sz = (int)m->sl[j].size(); m->sl[j][m->slW % sz] = h[j] * .35355f * fb + ((j & 1) ? inR : inL) * .5f + DN; }
     m->slW++; if (m->slW > (1 << 30)) m->slW = 0;
     L[i] += (y[0] + y[2] + y[4] + y[6]) * .35f; R[i] += (y[1] + y[3] + y[5] + y[7]) * .35f;
   }

@@ -7,7 +7,7 @@ const {chromium}=require('playwright');
  await p.evaluate(()=>E('on',60,.8));await espera(700);ver('suena una nota (pico '+(await pico()).toFixed(2)+')',await pico()>.02);await p.evaluate(()=>E('alloff'));await espera(1500);
  await espera(1500);ver('cantos reales cargados ('+(await p.evaluate(()=>CANTOS.filter(c=>c&&c.fab).length))+' de 6)',await p.evaluate(()=>CANTOS.slice(0,6).every(c=>c&&c.fab&&c.d.length>1000)));
  await p.evaluate(()=>{S.edit=0;cambiaAve(2,true);aplica(deFabrica(FABRICA.findIndex(f=>f[1]=='Selva distorsionada')));E('on',60,.9)});await espera(800);ver('Selva distorsionada suena ('+(await pico()).toFixed(2)+')',await pico()>.05);await p.evaluate(()=>E('alloff'));await espera(600);
- for(let a=0;a<5;a++){await p.evaluate(x=>{S.edit=0;cambiaAve(x,true);E('on',64,.8)},a);await espera(900);const k=await pico();ver('ave '+a+' suena ('+k.toFixed(2)+')',k>.01);await p.evaluate(()=>E('alloff'));await espera(400)}
+ for(let a=0;a<4;a++){await p.evaluate(x=>{S.edit=0;cambiaAve(x,true);E('on',64,.8)},a);await espera(900);const k=await pico();ver('ave '+a+' suena ('+k.toFixed(2)+')',k>.01);await p.evaluate(()=>E('alloff'));await espera(400)}
  await p.evaluate(()=>{S.edit=0;cambiaAve(0,true);ponP(I.corte,.3);hojaGuardar()});await espera(200);await p.click('.guardar button:nth-child(2)');await espera(200);
  ver('guardar en lugar 2',await p.evaluate(()=>MIOS[0][1]&&Math.abs(MIOS[0][1].p[I.corte]-.3)<1e-6&&C().origen=='u1'));
  await p.evaluate(()=>{const d=new Float32Array(48000);for(let i=0;i<d.length;i++)d[i]=Math.sin(i*.3)*.8;cargaCanto(3,d,48000);CANTOS[3]={nombre:'Prueba',d,sr:48000};cambiaAve(2,true);ponP(I.fuente,1);ponP(I.lugar,oc(3,8));E('on',60,.9)});await espera(600);

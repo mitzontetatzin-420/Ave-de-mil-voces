@@ -1,7 +1,7 @@
 # Ave de mil voces, by Natural Waves
 
-Sintetizador analogodigital para celular con cinco aves y dos capas a la vez:
-Quetzal (analógico), Colibrí (FM), Clarín (cantos de aves sintéticos o grabados), Tecolote (granos) y Guacamaya (tablas de ondas).
+Sintetizador analogodigital para celular con cuatro aves y dos capas a la vez:
+Quetzal (analógico), Colibrí (FM), Clarín (cantos de aves sintéticos o grabados), y Tecolote (granos). Clarín y Tecolote traen cantos reales de cada ave.
 
 - `motor/`: motor de sonido en C++ sin dependencias (lo usan la APK y la versión web).
 - `app.src.html`: la pantalla. `sonidos.js`: 100 sonidos de fábrica. `niveles.js`: volumen parejo de cada uno (sale de `node pruebas/niveles.js --ajusta`).
