@@ -293,7 +293,7 @@ void fuente(Motor& m, Capa& c, Voz& v, float f, float timbreMod, float envF, flo
           if (!rev && v.pos >= ini + largo) { if (lazo) v.pos -= largo; else { v.pos = ini + largo - 1; x = 0; } }
           if (rev && v.pos < ini) { if (lazo) v.pos += largo; else { v.pos = ini; x = 0; } }
           if (bits > .01f) { if (++v.cont >= hold) { v.cont = 0; v.hold = std::round(x * qs) / qs; } x = v.hold; }
-          s[i] = x;
+          s[i] = x * 2.2f;  // las grabaciones de campo tienen poco cuerpo: se suben para igualar al canto sintetico
         }
       }
     } break;
@@ -309,7 +309,7 @@ void fuente(Motor& m, Capa& c, Voz& v, float f, float timbreMod, float envF, flo
         float x = 0;
         for (auto& g : v.granos) if (g.v) { const int i0 = (int)g.p; const float t = g.p - i0; const float smp = (i0 >= 0 && i0 + 1 < (int)N) ? d[i0] + (d[i0 + 1] - d[i0]) * t : 0;
           const float w = tVen[std::min(VEN, (int)(g.t / g.dur * VEN))]; x += smp * w; g.p += g.paso; g.t += 1; if (g.t >= g.dur || g.p < 0 || g.p >= N - 2) g.v = false; }
-        s[i] = x * gGr + p[RUIDO] * v.r.b() * .2f;
+        s[i] = x * gGr * (p[FUENTE] >= .5f ? 2.f : 1.f) + p[RUIDO] * v.r.b() * .2f;
       }
     } break;
     default: {  // GUACAMAYA
