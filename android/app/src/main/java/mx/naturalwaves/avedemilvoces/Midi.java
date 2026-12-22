@@ -18,6 +18,6 @@ final class Midi extends MidiManager.DeviceCallback {
   /** Separa los mensajes: estado repetido, reloj intercalado y sysex incluidos. */
   final class Oido extends MidiReceiver { int est = 0, n = 0, d1 = 0;
     @Override public void onSend(byte[] x, int o, int c, long t) { for (int k = o; k < o + c; k++) { int v = x[k] & 255;
-      if (v >= 0xf8) continue; if (v >= 0x80) { est = v < 0xf0 ? v : 0; n = 0; continue; } if (est == 0) continue;
+      if (v >= 0xf8) { if (v == 0xf8 || v == 0xfa || v == 0xfb || v == 0xfc) Motor.reloj(v, t); continue; } if (v >= 0x80) { est = v < 0xf0 ? v : 0; n = 0; continue; } if (est == 0) continue;
       int tipo = est & 0xf0; if (tipo == 0xc0 || tipo == 0xd0) continue; if (n == 0) { d1 = v; n = 1; continue; } n = 0; Motor.midi(est, d1, v); aviso.evento(est, d1, v); } } }
 }

@@ -35,6 +35,11 @@ inline void sinDenormales() {
 }
 // El orden es el de OPS en app.src.html
 enum { setAve_, setP_, setM_, on_, off_, alloff_, wheel_, bend_, fly_, bpm_ };
+// Reloj MIDI de fuera (24 pulsos por negra): se mide el tempo con los ultimos pulsos y se sigue el compas
+struct RelojMidi { std::atomic<int64_t> ult{0}; std::atomic<long> tics{0}; std::atomic<float> bpm{0}; int64_t t[48] = {0}; int n = 0, w = 0; std::mutex mx; };
+static RelojMidi rm;
+static int64_t ahoraNs() { return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+static bool relojVivo(int64_t ahora) { const int64_t u = rm.ult.load(); return u && ahora - u < 500000000LL && rm.bpm.load() > 0; }
 struct Motor : oboe::AudioStreamDataCallback, oboe::AudioStreamErrorCallback {
   ave::Motor* m; ableton::Link link{120}; ableton::link::HostTimeFilter<ableton::Link::Clock> reloj; std::shared_ptr<oboe::AudioStream> st; std::mutex mx; bool quiero = false;
   double muestras = 0, lat = .02; int cuenta = 0, resto = 0; float L[ave::BLOQUE], R[ave::BLOQUE], restoL[128], restoR[128]; float bpmPropio = 120;
@@ -55,6 +60,7 @@ struct Motor : oboe::AudioStreamDataCallback, oboe::AudioStreamErrorCallback {
       case bend_: ave::doblar(m, a[0]); break; case fly_: ave::vuelo(m, a[0], a[1]); break; case bpm_: bpmPropio = a[0]; if (link.isEnabled()) { auto s = link.captureAudioSessionState(); s.setTempo(a[0], link.clock().micros()); link.commitAudioSessionState(s); } ave::tempo(m, a[0]); break; } }
   void bloque(std::chrono::microseconds t) {
     if (link.isEnabled()) { auto s = link.captureAudioSessionState(); ave::tempo(m, (float)s.tempo()); ave::compas(m, s.beatAtTime(t, 4)); }
+    else { const int64_t ya = ahoraNs(); if (relojVivo(ya)) { const float b = rm.bpm.load(); ave::tempo(m, b); const double desde = (ya - rm.ult.load()) / 1e9 * b / 60.0; ave::compas(m, std::max(0L, rm.tics.load() - 1) / 24.0 + std::min(1 / 24.0, desde)); } }
     ave::procesa(m, L, R, 128); }
   oboe::DataCallbackResult onAudioReady(oboe::AudioStream* s, void* p, int32_t n) override {
     sinDenormales(); const auto t0 = std::chrono::steady_clock::now(); Cmd c; while (cola.saca(c)) orden(c);
@@ -75,7 +81,7 @@ struct Motor : oboe::AudioStreamDataCallback, oboe::AudioStreamErrorCallback {
       fwrite("RIFF", 1, 4, f); fwrite(&rf, 4, 1, f); fwrite("WAVEfmt ", 1, 8, f); fwrite(&fm, 4, 1, f); fwrite(&pcm, 2, 1, f); fwrite(&ch, 2, 1, f); fwrite(&sr, 4, 1, f); fwrite(&by, 4, 1, f); fwrite(&al, 2, 1, f); fwrite(&bi, 2, 1, f); fwrite("data", 1, 4, f); fwrite(&dt, 4, 1, f); fclose(f); });
     return true; }
   long grabaTermina() { if (!escribe.joinable()) return 0; graba = false; std::this_thread::sleep_for(std::chrono::milliseconds(30)); cierra = true; escribe.join(); return cuadros; }
-  std::string estado() { char b[32]; std::string s; s.reserve(1200); snprintf(b, 32, "%.3f,%d,%d,%d", carga.load(), ave::vocesActivas(m), link.isEnabled() ? 1 : 0, (int)link.numPeers()); s += b;
+  std::string estado() { char b[32]; std::string s; s.reserve(1200); snprintf(b, 32, "%.3f,%d,%d,%d,%.1f", carga.load(), ave::vocesActivas(m), link.isEnabled() ? 1 : 0, (int)link.numPeers(), relojVivo(ahoraNs()) ? rm.bpm.load() : 0.f); s += b;
     const float* v = ave::osciloscopio(m); for (int i = 0; i < 128; i++) { snprintf(b, 32, ",%.3f", v[i]); s += b; } return s; }
 };
 Motor& M() { static Motor* m = new Motor; return *m; }
@@ -96,6 +102,12 @@ J(void, midi)(JNIEnv*, jclass, jint s, jint a, jint b) { std::lock_guard<std::mu
   else if (t == 0xb0 && a == 1) manda({wheel_, {b / 127.f}});
   else if (t == 0xb0 && a == 64) { pedal = b >= 64; if (!pedal) for (int i = 0; i < 128; i++) if (espera[i]) { espera[i] = false; manda({off_, {(float)i}}); } }
   else if (t == 0xb0 && (a == 120 || a == 123)) { for (bool& x : espera) x = false; manda({alloff_, {}}); } }
+J(void, reloj)(JNIEnv*, jclass, jint tipo, jlong ns) { std::lock_guard<std::mutex> g(rm.mx);
+  if (tipo == 0xfa) { rm.tics = 0; rm.n = 0; return; }  // Start: vuelve al primer tiempo
+  if (tipo != 0xf8) return;                              // Continue y Stop: el compas sigue con los pulsos
+  if (ns <= 0) ns = ahoraNs(); rm.t[rm.w] = ns; rm.w = (rm.w + 1) % 48; rm.n = std::min(48, rm.n + 1);
+  if (rm.n >= 12) { const int64_t prim = rm.t[(rm.w - rm.n + 48) % 48]; const double d = (ns - prim) / 1e9; if (d > 0) { const float b = (float)((rm.n - 1) / 24.0 / d * 60); if (b > 20 && b < 320) rm.bpm = b; } }
+  rm.tics++; rm.ult = ns; }
 J(jstring, estado)(JNIEnv* e, jclass) { return e->NewStringUTF(M().estado().c_str()); }
 J(void, link)(JNIEnv*, jclass, jboolean b) { if (b) { auto s = M().link.captureAppSessionState(); s.setTempo(M().bpmPropio, M().link.clock().micros()); M().link.commitAppSessionState(s); } M().link.enable(b);
   if (!b) ave::compas(M().m, -1); LOGI("link %d", (int)b); }

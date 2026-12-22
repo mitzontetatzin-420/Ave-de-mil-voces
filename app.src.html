@@ -406,8 +406,8 @@ mezcla(){const s=el('section','pag');s.append(titulo('Mezcla','Dos aves a la vez
  const b=el('button','pill');b.textContent=S.mz[MI.capab]>.5?'Capa B encendida':'Capa B apagada';b.setAttribute('aria-pressed',S.mz[MI.capab]>.5);b.onclick=()=>{S.mz[MI.capab]=S.mz[MI.capab]>.5?0:1;E('setM',MI.capab,S.mz[MI.capab]);persiste();pintaCapas();render()};
  s.append(grupo('Capas',b,opcionesM('modo',['Juntas','Divididas','Por fuerza']),perillaM('punto','División',v=>{const n=36+Math.round(v*48);return NOTAS[n%12]+(Math.floor(n/12)-1)}),perillaM('vola','Volumen A'),perillaM('volb','Volumen B'),perillaM('vol','General')));
  s.append(grupo('Arpegio',opcionesM('arp',['Apagado','Encendido']),opcionesM('arpmodo',['Sube','Baja','Sube y baja','Azar'])),grupo('Ritmo',opcionesM('arpvel',['1/4','1/8','1/8 T','1/16','1/16 T','1/32'])),grupo('Alcance',opcionesM('arpoct',['1 oct','2 oct','3 oct']),perillaM('arpgate','Largo'),opcionesM('arphold',['Para al soltar','Sigue solo'])));
- const t=el('div','k');const tk=()=>{t.querySelector('.v').textContent=Math.round(S.bpm)+'';};t.innerHTML='<svg viewBox="0 0 58 58"><circle class="cara" cx="29" cy="29" r="18"/></svg><div class="v"></div><div class="l">Tempo</div>';tk();
- let y0=0,b0=0,id=null;t.addEventListener('pointerdown',e=>{id=e.pointerId;t.setPointerCapture(id);y0=e.clientY;b0=S.bpm});t.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;S.bpm=Math.max(40,Math.min(240,Math.round(b0+(y0-e.clientY)/3)));E('bpm',S.bpm);tk()});t.addEventListener('pointerup',()=>{id=null;persiste()});
+ const t=el('div','k');const tk=()=>{if(!t.isConnected&&tkReloj===tk&&t.dataset.on)return;t.querySelector('.v').textContent=Math.round(S.bpm)+'';t.querySelector('.l').textContent=RELOJ.vivo?'Reloj MIDI':'Tempo'};t.innerHTML='<svg viewBox="0 0 58 58"><circle class="cara" cx="29" cy="29" r="18"/></svg><div class="v"></div><div class="l">Tempo</div>';tk();tkReloj=tk;t.dataset.on=1;
+ let y0=0,b0=0,id=null;t.addEventListener('pointerdown',e=>{id=e.pointerId;t.setPointerCapture(id);y0=e.clientY;b0=S.bpm});t.addEventListener('pointermove',e=>{if(e.pointerId!==id||RELOJ.vivo)return;S.bpm=Math.max(40,Math.min(240,Math.round(b0+(y0-e.clientY)/3)));E('bpm',S.bpm);tk()});t.addEventListener('pointerup',()=>{id=null;persiste()});
  const extras=[t];if(NAT){const l=el('button','pill');l.textContent='Ableton Link';l.id='blink';l.setAttribute('aria-pressed',!!S.link);l.onclick=()=>{S.link=!S.link;try{NAT.link(S.link)}catch(e){}l.setAttribute('aria-pressed',S.link);persiste();say(S.link?'Link encendido: abre Link en Ableton en la misma red Wi-Fi':'Link apagado')};extras.push(l)}
  const md=el('button','pill');md.textContent='MIDI';md.id='bmidi';md.onclick=()=>midiBoton();extras.push(md);
  const fo=el('div','seg');['Quieto','Suave','Vivo'].forEach((n,k)=>{const b=el('button');b.textContent=n;b.setAttribute('aria-pressed',calAuto==k);b.onclick=()=>{ponCal(k);[...fo.children].forEach((x,j)=>x.setAttribute('aria-pressed',j==k));say(k==2?'Fondo vivo: más animación, gasta más batería':k==1?'Fondo suave: ideal para celulares sencillos':'Fondo quieto: el que menos batería gasta')};fo.append(b)});
@@ -480,11 +480,21 @@ document.addEventListener('keyup',e=>{const k=TECLAS.indexOf(e.key.toLowerCase()
 const midiOn=new Set();let accMidi=null,midiNombres='';
 window.midi=(s,a,b)=>{const t=s&240;if(t==144&&b){midiOn.add(a)}else if(t==128||t==144){midiOn.delete(a)}else if(t==176){const cc={74:'corte',71:'reso',73:'aa',72:'ar',75:'a2',76:'a3',77:'lvel',91:'renvio',93:'coro'}[a];if(cc){ponP(I[cc],b/127,false);persiste()}}requestAnimationFrame(pintaTeclas)};
 window.midiHay=(n,nuevo)=>{midiNombres=n||'';const b=$('#bmidi');if(b)b.setAttribute('aria-pressed',!!midiNombres);if(nuevo)say('Conectado: '+nuevo)};
-function webMidi(d){const s=d[0];if(s==248)return;if(s==250){return}const a=d[1]&127,b=(d[2]??0)&127,t=s&240;
+// Reloj MIDI: en la web lo mide la pantalla; en el celular lo mide el motor y aqui solo se muestra
+const RELOJ={t:[],tics:0,ult:0,bpm:0,vivo:false};
+function relojWeb(s,ts){if(s==250){RELOJ.tics=0;RELOJ.t=[];return}if(s!=248)return;
+ RELOJ.t.push(ts);if(RELOJ.t.length>48)RELOJ.t.shift();RELOJ.ult=performance.now();
+ if(RELOJ.t.length>=12){const d=(RELOJ.t[RELOJ.t.length-1]-RELOJ.t[0])/1000,b=(RELOJ.t.length-1)/24/d*60;if(b>20&&b<320&&Math.abs(b-RELOJ.bpm)>.15){RELOJ.bpm=b;E('bpm',b)}}
+ if(RELOJ.bpm)E('beat',RELOJ.tics/24);RELOJ.tics++}
+let tkReloj=null;
+setInterval(()=>{let b=0;if(NAT&&listo){try{b=+NAT.estado().split(',')[4]||0}catch(e){}}else if(performance.now()-RELOJ.ult<600)b=RELOJ.bpm;
+ const vivo=b>0;if(vivo){S.bpm=Math.round(b*10)/10;tkReloj&&tkReloj()}
+ if(vivo!==RELOJ.vivo){RELOJ.vivo=vivo;say(vivo?'Siguiendo el reloj MIDI: '+Math.round(b)+' BPM':'El reloj MIDI se detuvo; el tempo se queda en '+Math.round(S.bpm)+' BPM',3500);if(!vivo){E('bpm',S.bpm);persiste()}tkReloj&&tkReloj()}},500);
+function webMidi(d,ts){const s=d[0];if(s>=248){relojWeb(s,ts??performance.now());return}const a=d[1]&127,b=(d[2]??0)&127,t=s&240;
  if(t==144&&b)E('on',a,b/127);else if(t==128||t==144)E('off',a);else if(t==224)E('bend',Math.max(-1,Math.min(1,((b<<7|a)-8192)/8191)));else if(t==176&&a==1)E('wheel',b/127);else if(t==176&&a==64){if(b>=64){sostener=true}else{sostener=false;soltarSostenidas()}}else if(t==176&&(a==120||a==123))E('alloff');window.midi(s,a,b)}
 async function midiBoton(){arranca();if(NAT){const n=NAT.midiHay();say(n?'Conectado: '+n+'. Las perillas 74, 71, 73, 72, 75, 76, 77, 91 y 93 mueven corte, resonancia, ataque, final, timbre, efectos.':'Conecta tu teclado o controlador con un cable OTG. Se reconoce solo.',7000);return}
  if(!navigator.requestMIDIAccess)return say('Este navegador no acepta MIDI. Usa Chrome o Edge en compu o en Android.',6000);
- try{accMidi=accMidi||await navigator.requestMIDIAccess();const ver=()=>{const ins=[...accMidi.inputs.values()];ins.forEach(i=>i.onmidimessage=e=>webMidi(e.data));window.midiHay(ins.map(i=>i.name).join(', '))};accMidi.onstatechange=ver;ver();say(midiNombres?'Conectado: '+midiNombres:'Conecta tu teclado MIDI por USB.',5000)}catch(e){say('No me dieron permiso de usar MIDI.')}}
+ try{accMidi=accMidi||await navigator.requestMIDIAccess();const ver=()=>{const ins=[...accMidi.inputs.values()];ins.forEach(i=>i.onmidimessage=e=>webMidi(e.data,e.timeStamp));window.midiHay(ins.map(i=>i.name).join(', '))};accMidi.onstatechange=ver;ver();say(midiNombres?'Conectado: '+midiNombres:'Conecta tu teclado MIDI por USB.',5000)}catch(e){say('No me dieron permiso de usar MIDI.')}}
 // ================= capas, aves y sonidos =================
 function pintaCapas(){$$('.capa').forEach(b=>{const k=+b.dataset.capa,c=S.capas[k],a=AVES[c.ave];b.setAttribute('aria-pressed',k==S.edit);b.classList.toggle('apagada',k==1&&S.mz[MI.capab]<.5);
  b.innerHTML=`<span class="ico" style="background:${a.suelo}">${aveSVG(c.ave)}</span><span><span class="letra">${k?'B':'A'}</span> <b>${a.n}</b><small></small></span>`;b.querySelector('small').textContent=(c.mod?'• ':'')+c.nombre});
@@ -587,9 +597,9 @@ addEventListener('resize',()=>{fondoSucio=true});
 portada();iniciaTeclado();render();teclado();fondoVivo();
 // prueba automatica en el emulador (solo cuando la app se abre en modo prueba)
 if(NAT&&NAT.prueba&&NAT.prueba()){setTimeout(async()=>{const log=t=>console.log('PRUEBA '+t);try{$('#portada')&&$('#portada').click();await new Promise(r=>setTimeout(r,1500));
- const est=()=>NAT.estado().split(',').map(Number);E('on',60,.8);E('on',64,.8);await new Promise(r=>setTimeout(r,800));let e=est();log('voces '+e[1]+' carga '+e[0]+' pico '+Math.max(...e.slice(4).map(Math.abs)).toFixed(3));
- E('alloff');for(let a=0;a<AVES.length;a++){cambiaAve(a,true);E('on',67,.8);await new Promise(r=>setTimeout(r,700));e=est();log('ave '+a+' voces '+e[1]+' carga '+e[0].toFixed(3)+' pico '+Math.max(...e.slice(4).map(Math.abs)).toFixed(3));E('off',67)}
- const d=new Float32Array(48000);for(let i=0;i<d.length;i++)d[i]=Math.sin(i*.4)*Math.sin(i/48000*Math.PI);cargaCanto(0,d,48000);cambiaAve(2,true);ponP(I.fuente,1);ponP(I.lugar,oc(0,8));E('on',60,.9);await new Promise(r=>setTimeout(r,600));e=est();log('canto cargado pico '+Math.max(...e.slice(4).map(Math.abs)).toFixed(3));E('alloff');
+ const est=()=>NAT.estado().split(',').map(Number);E('on',60,.8);E('on',64,.8);await new Promise(r=>setTimeout(r,800));let e=est();log('voces '+e[1]+' carga '+e[0]+' pico '+Math.max(...e.slice(-128).map(Math.abs)).toFixed(3));
+ E('alloff');for(let a=0;a<AVES.length;a++){cambiaAve(a,true);E('on',67,.8);await new Promise(r=>setTimeout(r,700));e=est();log('ave '+a+' voces '+e[1]+' carga '+e[0].toFixed(3)+' pico '+Math.max(...e.slice(-128).map(Math.abs)).toFixed(3));E('off',67)}
+ const d=new Float32Array(48000);for(let i=0;i<d.length;i++)d[i]=Math.sin(i*.4)*Math.sin(i/48000*Math.PI);cargaCanto(0,d,48000);cambiaAve(2,true);ponP(I.fuente,1);ponP(I.lugar,oc(0,8));E('on',60,.9);await new Promise(r=>setTimeout(r,600));e=est();log('canto cargado pico '+Math.max(...e.slice(-128).map(Math.abs)).toFixed(3));E('alloff');
  S.mz[MI.capab]=1;E('setM',MI.capab,1);for(let k=0;k<8;k++)E('on',48+k*3,.9);await new Promise(r=>setTimeout(r,1500));e=est();log('dos capas 8 notas voces '+e[1]+' carga '+e[0].toFixed(3));E('alloff');
  S.pag='mezcla';render();log('fin')}catch(x){log('error '+x)}},3000)}
 </script></body></html>
