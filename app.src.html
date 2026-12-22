@@ -10,9 +10,10 @@ body{transition:background .35s}
 body.editar{--kb:clamp(84px,25vh,190px)}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
 button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--acento);outline-offset:2px}
-#app{display:grid;grid-template-columns:var(--rail) 1fr;grid-template-rows:auto 1fr var(--kb);height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+#app{--sl:max(env(safe-area-inset-left),var(--sa-l,0px));--sr:max(env(safe-area-inset-right),var(--sa-r,0px));display:grid;grid-template-columns:calc(var(--rail) + var(--sl)) 1fr;grid-template-rows:auto 1fr var(--kb);height:100dvh;padding:0 var(--sr) 0 0}
+/* el riel llega hasta la orilla y sus botones se apartan de la camara */
 /* riel */
-#riel{grid-row:1/4;display:flex;flex-direction:column;gap:2px;padding:6px 5px;background:rgba(0,0,0,.18);border-right:1px solid var(--linea);overflow:auto;scrollbar-width:none}
+#riel{grid-row:1/4;display:flex;flex-direction:column;gap:2px;padding:6px 5px 6px calc(5px + var(--sl));background:rgba(0,0,0,.18);border-right:1px solid var(--linea);overflow:auto;scrollbar-width:none}
 #riel button{display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 0 4px;border-radius:12px;font-size:10.5px;font-weight:600;color:var(--tenue);min-height:44px;flex:1 1 0;max-height:64px;justify-content:center}
 #riel button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #riel button[aria-current=page]{background:var(--acento);color:var(--suelo)}
@@ -97,7 +98,7 @@ main{position:relative;overflow:hidden;min-height:0}
 /* hojas */
 #hoja{position:fixed;inset:0;z-index:20;display:none;background:rgba(0,0,0,.55)}
 #hoja.on{display:flex;align-items:stretch;justify-content:flex-end}
-#hoja .panel{width:min(560px,92vw);height:100%;background:var(--suelo);border-left:1px solid var(--linea);display:flex;flex-direction:column;padding:10px 12px env(safe-area-inset-bottom)}
+#hoja .panel{width:min(560px,92vw);height:100%;padding-right:calc(12px + max(env(safe-area-inset-right),var(--sa-r,0px)))!important;background:var(--suelo);border-left:1px solid var(--linea);display:flex;flex-direction:column;padding:10px 12px env(safe-area-inset-bottom)}
 #hoja header{border:0;padding:4px 2px 8px}
 #hoja header h2{flex:1;font-size:clamp(24px,3.6vw,34px);font-weight:800;font-stretch:75%}
 #hoja .lista{overflow:auto;flex:1;display:flex;flex-direction:column;gap:4px;padding-bottom:20px}

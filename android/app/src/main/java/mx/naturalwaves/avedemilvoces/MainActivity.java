@@ -24,8 +24,11 @@ public class MainActivity extends Activity {
       @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { String u = r.getUrl().toString(); if (!u.startsWith(CASA)) return new WebResourceResponse("text/plain", "utf-8", 403, "No", new HashMap<>(), new ByteArrayInputStream(new byte[0]));
         String f = r.getUrl().getPath().substring(1); if (f.isEmpty()) f = "index.html"; try { return new WebResourceResponse("text/html", "utf-8", getAssets().open(f)); } catch (IOException e) { return new WebResourceResponse("text/plain", "utf-8", 404, "No", new HashMap<>(), new ByteArrayInputStream(new byte[0])); } }
       @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
+      @Override public void onPageFinished(WebView v, String u) { ponBordes(); }
       @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { Log.w(TAG, "se cayo la pagina, fallo=" + d.didCrash()); if (!isFinishing()) recreate(); return true; } });
-    w.setOnApplyWindowInsetsListener((v, i) -> { if (Build.VERSION.SDK_INT >= 28 && i.getDisplayCutout() != null) { DisplayCutout c = i.getDisplayCutout(); marco.setPadding(c.getSafeInsetLeft(), c.getSafeInsetTop(), c.getSafeInsetRight(), c.getSafeInsetBottom()); } return i; });
+    // La pantalla ocupa todo, incluso junto a la camara; solo se le avisa a la pagina cuanto mide la muesca de cada lado
+    w.setOnApplyWindowInsetsListener((v, i) -> { if (Build.VERSION.SDK_INT >= 28) { DisplayCutout c = i.getDisplayCutout(); float d = getResources().getDisplayMetrics().density;
+        bordes = c == null ? "0,0,0,0" : (c.getSafeInsetLeft() / d) + "," + (c.getSafeInsetTop() / d) + "," + (c.getSafeInsetRight() / d) + "," + (c.getSafeInsetBottom() / d); ponBordes(); } return i; });
     marco = new android.widget.FrameLayout(this); marco.setBackgroundColor(0xff0B3D2E); marco.addView(w); setContentView(marco);
     w.loadUrl(CASA); midi = new Midi(this, aviso);
     if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::atras); }
@@ -34,6 +37,8 @@ public class MainActivity extends Activity {
   final Midi.Aviso aviso = new Midi.Aviso() {
     public void evento(int s, int a, int b) { dile("window.midi&&midi(" + s + "," + a + "," + b + ")"); }
     public void aparatos(String n, String nuevo) { aparatos = n; dile("window.midiHay&&midiHay(" + org.json.JSONObject.quote(n) + "," + (nuevo == null ? "null" : org.json.JSONObject.quote(nuevo)) + ")"); } };
+  String bordes = "0,0,0,0";
+  void ponBordes() { if (w == null) return; String[] b = bordes.split(","); w.evaluateJavascript("(function(s){s.setProperty('--sa-l','" + b[0] + "px');s.setProperty('--sa-t','" + b[1] + "px');s.setProperty('--sa-r','" + b[2] + "px');s.setProperty('--sa-b','" + b[3] + "px')})(document.documentElement.style)", null); }
   void atras() { w.evaluateJavascript("window.atras&&atras()", r -> { if (!"true".equals(r)) moveTaskToBack(true); }); }
   @Override public void onBackPressed() { atras(); }
   @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) w.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION); }
