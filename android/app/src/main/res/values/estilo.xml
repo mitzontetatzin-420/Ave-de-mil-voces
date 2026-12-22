@@ -1,1 +1,1 @@
-<resources><color name="fondo">#0B3D2E</color><style name="T" parent="android:Theme.Material.NoActionBar"><item name="android:windowBackground">@color/fondo</item><item name="android:windowFullscreen">true</item></style></resources>
+<resources><color name="fondo">#120C26</color><style name="T" parent="android:Theme.Material.NoActionBar"><item name="android:windowBackground">@color/fondo</item><item name="android:windowFullscreen">true</item></style></resources>

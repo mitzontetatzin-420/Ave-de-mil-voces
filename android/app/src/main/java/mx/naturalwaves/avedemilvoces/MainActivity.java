@@ -7,7 +7,7 @@ public class MainActivity extends Activity {
   @Override protected void onCreate(Bundle b) { super.onCreate(b); Log.i(TAG, "nace la pantalla, sonando=" + sonando);
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
     if (Build.VERSION.SDK_INT >= 28) getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-    w = new WebView(this); w.setBackgroundColor(0xff0B3D2E); w.setOverScrollMode(View.OVER_SCROLL_NEVER); w.setHapticFeedbackEnabled(false); w.setLongClickable(false); w.setOnLongClickListener(v -> true);
+    w = new WebView(this); w.setBackgroundColor(0xff120C26); w.setOverScrollMode(View.OVER_SCROLL_NEVER); w.setHapticFeedbackEnabled(false); w.setLongClickable(false); w.setOnLongClickListener(v -> true);
     WebSettings s = w.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setDatabaseEnabled(true); s.setTextZoom(100); s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setMediaPlaybackRequiresUserGesture(false);
     w.addJavascriptInterface(new Puente(), "NW");
     w.setWebChromeClient(new WebChromeClient() {
@@ -29,7 +29,7 @@ public class MainActivity extends Activity {
     // La pantalla ocupa todo, incluso junto a la camara; solo se le avisa a la pagina cuanto mide la muesca de cada lado
     w.setOnApplyWindowInsetsListener((v, i) -> { if (Build.VERSION.SDK_INT >= 28) { DisplayCutout c = i.getDisplayCutout(); float d = getResources().getDisplayMetrics().density;
         bordes = c == null ? "0,0,0,0" : (c.getSafeInsetLeft() / d) + "," + (c.getSafeInsetTop() / d) + "," + (c.getSafeInsetRight() / d) + "," + (c.getSafeInsetBottom() / d); ponBordes(); } return i; });
-    marco = new android.widget.FrameLayout(this); marco.setBackgroundColor(0xff0B3D2E); marco.addView(w); setContentView(marco);
+    marco = new android.widget.FrameLayout(this); marco.setBackgroundColor(0xff120C26); marco.addView(w); setContentView(marco);
     w.loadUrl(CASA); midi = new Midi(this, aviso);
     if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::atras); }
   @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { if (c == 7 && pidioMicro != null) { if (r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED) pidioMicro.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE}); else pidioMicro.deny(); pidioMicro = null; } }

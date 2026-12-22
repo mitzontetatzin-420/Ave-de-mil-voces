@@ -1,0 +1,1 @@
+<resources><style name="T" parent="android:Theme.Material.NoActionBar"><item name="android:windowBackground">@color/fondo</item><item name="android:windowFullscreen">true</item><item name="android:windowSplashScreenBackground">@color/fondo</item><item name="android:windowSplashScreenIconBackgroundColor">@color/fondo</item></style></resources>
