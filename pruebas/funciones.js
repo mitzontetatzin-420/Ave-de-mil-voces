@@ -1,0 +1,18 @@
+// Prueba de funciones en navegador: sonido, aves, guardar, cantos, capas, arpegio
+const {chromium}=require('playwright');
+(async()=>{const b=await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});const c=await b.newContext({viewport:{width:844,height:390},hasTouch:true});const p=await c.newPage();const err=[];p.on('pageerror',e=>err.push(e.message));
+ const srv=require('http').createServer((q,r)=>{r.writeHead(200,{'content-type':'text/html'});r.end(require('fs').readFileSync(__dirname+'/../web/index.html'))}).listen(8137);await p.goto('http://localhost:8137/');await p.click('#portada');await p.waitForTimeout(800);
+ const pico=()=>p.evaluate(()=>Math.max(...scope.map(Math.abs)));const espera=ms=>p.waitForTimeout(ms);let ok=0,mal=0;const ver=(n,c)=>{console.log((c?'ok  ':'MAL ')+n);c?ok++:mal++};
+ ver('motor en hilo de audio',await p.evaluate(()=>!!node&&!!node.port));
+ await p.evaluate(()=>E('on',60,.8));await espera(700);ver('suena una nota (pico '+(await pico()).toFixed(2)+')',await pico()>.02);await p.evaluate(()=>E('alloff'));await espera(1500);
+ for(let a=0;a<5;a++){await p.evaluate(x=>{S.edit=0;cambiaAve(x,true);E('on',64,.8)},a);await espera(900);const k=await pico();ver('ave '+a+' suena ('+k.toFixed(2)+')',k>.01);await p.evaluate(()=>E('alloff'));await espera(400)}
+ await p.evaluate(()=>{S.edit=0;cambiaAve(0,true);ponP(I.corte,.3);hojaGuardar()});await espera(200);await p.click('.guardar button:nth-child(2)');await espera(200);
+ ver('guardar en lugar 2',await p.evaluate(()=>MIOS[0][1]&&Math.abs(MIOS[0][1].p[I.corte]-.3)<1e-6&&C().origen=='u1'));
+ await p.evaluate(()=>{const d=new Float32Array(48000);for(let i=0;i<d.length;i++)d[i]=Math.sin(i*.3)*.8;cargaCanto(3,d,48000);CANTOS[3]={nombre:'Prueba',d,sr:48000};cambiaAve(2,true);ponP(I.fuente,1);ponP(I.lugar,oc(3,8));E('on',60,.9)});await espera(600);
+ ver('Clarín toca un canto cargado ('+(await pico()).toFixed(2)+')',await pico()>.05);await p.evaluate(()=>E('alloff'));await espera(500);
+ await p.evaluate(()=>{cambiaAve(3,true);ponP(I.fuente,1);ponP(I.lugar,oc(3,8));E('on',60,.9)});await espera(900);ver('Tecolote desmenuza el canto ('+(await pico()).toFixed(2)+')',await pico()>.02);await p.evaluate(()=>E('alloff'));await espera(500);
+ await p.evaluate(()=>{S.mz[MI.capab]=1;S.mz[MI.modo]=oc(1,3);mandaTodo();E('on',40,.8);E('on',80,.8)});await espera(700);ver('capas divididas suenan',await pico()>.02);await p.evaluate(()=>E('alloff'));
+ await p.evaluate(()=>{S.mz[MI.arp]=1;S.mz[MI.modo]=oc(0,3);mandaTodo();E('on',60,.8);E('on',64,.8);E('on',67,.8)});await espera(1200);ver('arpegio suena',await pico()>.02);await p.evaluate(()=>{E('off',60);E('off',64);E('off',67);S.mz[MI.arp]=0;mandaTodo()});
+ await p.evaluate(()=>{[...document.querySelectorAll('#riel button')].find(b=>b.textContent=='Mezcla').click();guardaMezcla(0)});await espera(200);await p.click('#hoja .lista .op');ver('mezcla guardada',await p.evaluate(()=>!!MEZCLAS[0]));
+ await espera(700);await p.reload();await espera(500);ver('recuerda el estado al reabrir',await p.evaluate(()=>S.pag=='mezcla'&&MIOS[0][1]!=null));
+ console.log('errores',err.length?err:'ninguno');console.log(ok,'bien,',mal,'mal');await b.close();srv.close();process.exit(mal?1:0)})();
