@@ -1,0 +1,12 @@
+#!/bin/bash
+# Junta la pagina final: fuente, sonidos, niveles y motor adentro de un solo archivo
+cd "$(dirname "$0")"; mkdir -p web
+python3 - <<'P'
+import base64
+h=open('app.src.html').read()
+h=h.replace('@@FUENTE@@',base64.b64encode(open('fuentes/bricolage.woff2','rb').read()).decode())
+h=h.replace('@@SONIDOS@@',open('sonidos.js').read()).replace('@@NIVELES@@',open('niveles.js').read())
+h=h.replace('@@WASM@@',base64.b64encode(open('motor.wasm','rb').read()).decode())
+open('web/index.html','w').write(h)
+print('web/index.html',len(h)//1024,'KB')
+P
