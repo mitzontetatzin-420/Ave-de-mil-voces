@@ -530,9 +530,9 @@ let rec=null,recT=0;$('#bgraba').onclick=async()=>{await arranca();const b=$('#b
 window.grabado=(nombre,ok)=>{$('#bgraba').setAttribute('aria-pressed',false);if(nombre==null)return say('No se pudo grabar.');if(!nombre)return say('La grabación salió vacía.');say('Guardado en Música › Natural Waves: '+nombre,6000,ok?['Mandar',()=>NAT.comparte()]:null)};
 window.atras=()=>{if($('#hoja').classList.contains('on')){cierraHoja();return true}if(S.pag!='tocar'){S.pag='tocar';render();return true}return false};
 // ================= portada =================
-function portada(){const p=$('#portada');p.innerHTML='';const av=el('div','aves');AVES.forEach((a,i)=>{const d=el('div');d.style.setProperty('--c1',a.ar[0]);d.style.setProperty('--c2',a.ar[1]);d.style.setProperty('--c3',a.ar[2]);d.style.setProperty('--c4',a.ar[3]);d.innerHTML=aveSVG(i);av.append(d)});p.append(av);
+function portada(){const p=$('#portada');p.innerHTML='';const app=$('#app');if(app)app.style.visibility='hidden';const av=el('div','aves');AVES.forEach((a,i)=>{const d=el('div');d.style.setProperty('--c1',a.ar[0]);d.style.setProperty('--c2',a.ar[1]);d.style.setProperty('--c3',a.ar[2]);d.style.setProperty('--c4',a.ar[3]);d.innerHTML=aveSVG(i);av.append(d)});p.append(av);
  const m=el('div','marca');m.innerHTML='<h1>Ave de<br>mil voces</h1><span>Cuatro aves para tocar en vivo<br>by Natural Waves</span><em>Toca para empezar</em>';p.append(m);
- p.onclick=async()=>{await arranca();p.style.transition='opacity .4s';p.style.opacity=0;setTimeout(()=>{p.remove();fondoSucio=true},420)}}
+ p.onclick=async()=>{await arranca();const ap=$('#app');if(ap)ap.style.visibility='';p.style.transition='opacity .4s';p.style.opacity=0;setTimeout(()=>{p.remove();fondoSucio=true},420)}}
 // Geometria sagrada: flor de la vida, lotos y estrellas que giran y respiran con el sonido
 const ORO='#F4D27A';let estrellas=null,cacheM={};
 const hx=h=>{h=h.replace('#','');return [0,2,4].map(i=>parseInt(h.substr(i,2),16))},mh=(a,b,t)=>{const x=hx(a),y=hx(b);return 'rgb('+x.map((v,i)=>Math.round(v+(y[i]-v)*t)).join(',')+')'},rg=(a,al)=>'rgba('+hx(a).join(',')+','+al+')';
