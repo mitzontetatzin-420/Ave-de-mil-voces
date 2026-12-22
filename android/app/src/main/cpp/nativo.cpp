@@ -17,7 +17,7 @@
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "AveMilVoces", __VA_ARGS__)
 namespace {
 constexpr double SR = 48000;
-struct Cmd { int op; float a[4]; };
+struct Cmd { int op; float a[6]; };
 template <class X, size_t N> struct Cola { X d[N]; std::atomic<size_t> w{0}, r{0};
   bool mete(const X& x) { const size_t i = w.load(std::memory_order_relaxed); if (i - r.load(std::memory_order_acquire) >= N) return false; d[i % N] = x; w.store(i + 1, std::memory_order_release); return true; }
   bool saca(X& x) { const size_t i = r.load(std::memory_order_relaxed); if (i == w.load(std::memory_order_acquire)) return false; x = d[i % N]; r.store(i + 1, std::memory_order_release); return true; } };
@@ -34,7 +34,7 @@ inline void sinDenormales() {
 #endif
 }
 // El orden es el de OPS en app.src.html
-enum { setAve_, setP_, setM_, on_, off_, alloff_, wheel_, bend_, fly_, bpm_ };
+enum { setAve_, setP_, setM_, on_, off_, alloff_, wheel_, bend_, fly_, bpm_, step_ };
 // Reloj MIDI de fuera (24 pulsos por negra): se mide el tempo con los ultimos pulsos y se sigue el compas
 struct RelojMidi { std::atomic<int64_t> ult{0}; std::atomic<long> tics{0}; std::atomic<float> bpm{0}; int64_t t[48] = {0}; int n = 0, w = 0; std::mutex mx; };
 static RelojMidi rm;
@@ -57,7 +57,8 @@ struct Motor : oboe::AudioStreamDataCallback, oboe::AudioStreamErrorCallback {
   void orden(const Cmd& c) { const float* a = c.a; const int i = (int)a[0];
     switch (c.op) { case setAve_: ave::ponAve(m, i, (int)a[1]); break; case setP_: ave::ponParam(m, i, (int)a[1], a[2]); break; case setM_: ave::ponMezcla(m, i, a[1]); break;
       case on_: ave::notaOn(m, i, a[1]); break; case off_: ave::notaOff(m, i); break; case alloff_: ave::todasOff(m); break; case wheel_: ave::rueda(m, a[0]); break;
-      case bend_: ave::doblar(m, a[0]); break; case fly_: ave::vuelo(m, a[0], a[1]); break; case bpm_: bpmPropio = a[0]; if (link.isEnabled()) { auto s = link.captureAudioSessionState(); s.setTempo(a[0], link.clock().micros()); link.commitAudioSessionState(s); } ave::tempo(m, a[0]); break; } }
+      case bend_: ave::doblar(m, a[0]); break; case fly_: ave::vuelo(m, a[0], a[1]); break; case bpm_: bpmPropio = a[0]; if (link.isEnabled()) { auto s = link.captureAudioSessionState(); s.setTempo(a[0], link.clock().micros()); link.commitAudioSessionState(s); } ave::tempo(m, a[0]); break;
+      case step_: ave::secPaso(m, i, (int)a[1], (int)a[2], a[3], a[4], a[5]); break; } }
   void bloque(std::chrono::microseconds t) {
     if (link.isEnabled()) { auto s = link.captureAudioSessionState(); ave::tempo(m, (float)s.tempo()); ave::compas(m, s.beatAtTime(t, 4)); }
     else { const int64_t ya = ahoraNs(); if (relojVivo(ya)) { const float b = rm.bpm.load(); ave::tempo(m, b); const double desde = (ya - rm.ult.load()) / 1e9 * b / 60.0; ave::compas(m, std::max(0L, rm.tics.load() - 1) / 24.0 + std::min(1 / 24.0, desde)); } }
@@ -81,7 +82,7 @@ struct Motor : oboe::AudioStreamDataCallback, oboe::AudioStreamErrorCallback {
       fwrite("RIFF", 1, 4, f); fwrite(&rf, 4, 1, f); fwrite("WAVEfmt ", 1, 8, f); fwrite(&fm, 4, 1, f); fwrite(&pcm, 2, 1, f); fwrite(&ch, 2, 1, f); fwrite(&sr, 4, 1, f); fwrite(&by, 4, 1, f); fwrite(&al, 2, 1, f); fwrite(&bi, 2, 1, f); fwrite("data", 1, 4, f); fwrite(&dt, 4, 1, f); fclose(f); });
     return true; }
   long grabaTermina() { if (!escribe.joinable()) return 0; graba = false; std::this_thread::sleep_for(std::chrono::milliseconds(30)); cierra = true; escribe.join(); return cuadros; }
-  std::string estado() { char b[32]; std::string s; s.reserve(1200); snprintf(b, 32, "%.3f,%d,%d,%d,%.1f", carga.load(), ave::vocesActivas(m), link.isEnabled() ? 1 : 0, (int)link.numPeers(), relojVivo(ahoraNs()) ? rm.bpm.load() : 0.f); s += b;
+  std::string estado() { char b[32]; std::string s; s.reserve(1200); snprintf(b, 32, "%.3f,%d,%d,%d,%.1f,%d", carga.load(), ave::vocesActivas(m), link.isEnabled() ? 1 : 0, (int)link.numPeers(), relojVivo(ahoraNs()) ? rm.bpm.load() : 0.f, ave::secPos(m)); s += b;
     const float* v = ave::osciloscopio(m); for (int i = 0; i < 128; i++) { snprintf(b, 32, ",%.3f", v[i]); s += b; } return s; }
 };
 Motor& M() { static Motor* m = new Motor; return *m; }
@@ -91,7 +92,7 @@ std::string S_(JNIEnv* e, jstring s) { const char* c = e->GetStringUTFChars(s, n
 J(jboolean, arranca)(JNIEnv*, jclass) { return M().arranca(); }
 J(void, para)(JNIEnv*, jclass) { M().para(); }
 J(void, envia)(JNIEnv* e, jclass, jstring s) { const std::string t = S_(e, s); const char* p = t.c_str();
-  while (*p) { char* q; Cmd c{(int)strtol(p, &q, 10), {0, 0, 0, 0}}; if (q == p) break; p = q; for (int i = 0; i < 4 && *p == ','; i++) { c.a[i] = strtof(p + 1, &q); p = q; }
+  while (*p) { char* q; Cmd c{(int)strtol(p, &q, 10), {0, 0, 0, 0, 0, 0}}; if (q == p) break; p = q; for (int i = 0; i < 6 && *p == ','; i++) { c.a[i] = strtof(p + 1, &q); p = q; }
     for (int k = 0; k < 200 && !manda(c); k++) std::this_thread::sleep_for(std::chrono::milliseconds(1)); if (*p == ';') p++; else break; } }
 // MIDI de fuera: llega directo al motor, sin pasar por la pantalla
 static std::mutex mm; static bool pedal = false, espera[128];

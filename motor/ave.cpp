@@ -176,7 +176,9 @@ const float DEF[NP] = {
 } // namespace
 
 struct Motor {
-  float sr, dt; Azar r; Capa c[CAPAS]; float mz[NM] = {0, .5f, .8f, .8f, .5f, .6f, .85f, 0, 0, 0, .5f, 0, .5f, 0};
+  float sr, dt; Azar r; Capa c[CAPAS]; float mz[NM] = {0, .5f, .8f, .8f, .5f, .6f, .85f, 0, 0, 0, .5f, 0, .5f, 0, 0, 0};
+  // secuenciador
+  struct Paso { int nota = -1; float fz = .8f, largo = .5f, prob = 1; } sec[CAPAS][PASOS]; bool secAntes = false; double secInicio = 0; long secUlt = -1; int secPos = -1, secSuena[CAPAS] = {-1, -1}; double secFin[CAPAS] = {0, 0}; int extEdad = 1000;
   // arpegiador
   float bpm = 120; double pulso = 0, pulsoExt = -1; int arpNotas[32]; float arpFz[32]; int arpN = 0, apretadas = 0, arpPaso = 0, arpSuena = -1; double arpSig = 0, arpFin = 0; int arpDir = 1; bool arpCorre = false;
   float bend = 0, wheel = 0, vx = .5f, vy = .5f;
@@ -488,8 +490,31 @@ static void arpAvanza(Motor* m, int n) {
   if (m->arpSuena >= 0) calla(m, m->arpSuena);
   suena(m, nota, fz); m->arpSuena = nota; m->arpFin = m->pulso + paso * (.1 + .88 * m->mz[MARPGATE]);
 }
+// ---------- secuenciador ----------
+static void callaCapa(Motor* m, int k, int nota) { Capa& c = m->c[k]; const int modo = m->opc(k, MODO, 3);
+  for (auto& v : c.v) if (v.activa && v.gate && v.nota == nota) { if (modo > 0 && &v != &c.v[0]) continue; v.gate = false; v.amp.suelta(); v.fil.suelta(); } }
+static void secAvanza(Motor* m) {
+  if (m->extEdad < 100000) m->extEdad++;
+  for (int k = 0; k < CAPAS; k++) if (m->secSuena[k] >= 0 && m->pulso >= m->secFin[k]) { callaCapa(m, k, m->secSuena[k]); m->secSuena[k] = -1; }
+  if (m->mz[MSEC] <= .5f) { if (m->secAntes) { for (int k = 0; k < CAPAS; k++) if (m->secSuena[k] >= 0) { callaCapa(m, k, m->secSuena[k]); m->secSuena[k] = -1; } m->secAntes = false; m->secPos = -1; } return; }
+  if (!m->secAntes) {  // arranca: con Link o reloj MIDI se alinea al compas; si no, empieza en el dieciseisavo que viene
+    m->secAntes = true; m->secUlt = -1; m->secInicio = m->extEdad < 200 ? std::floor(m->pulso / 4 + 1e-6) * 4 : std::floor(m->pulso * 4 + 1e-6) / 4; }
+  const double rel = (m->pulso - m->secInicio) * 4; if (rel < 0) return;
+  long idx = (long)std::floor(rel + 1e-9); const double fr = rel - idx, sw = m->mz[MSWING] * .5;
+  if ((idx & 1) && fr < sw) idx--;  // columpio: los pasos pares (2, 4, 6...) llegan un poco tarde
+  if (idx <= m->secUlt) return;
+  m->secUlt = idx; const int p = (int)(idx % PASOS); m->secPos = p;
+  for (int k = 0; k < CAPAS; k++) { if (k == 1 && m->mz[MCAPAB] <= .5f) continue; const auto& s = m->sec[k][p];
+    if (s.nota < 0 || (s.prob < .999f && m->r.f() > s.prob)) continue;
+    if (m->secSuena[k] >= 0) callaCapa(m, k, m->secSuena[k]);
+    notaCapa(*m, k, s.nota, lim(s.fz, .05f, 1.f), 1); m->secSuena[k] = s.nota; m->secFin[k] = m->pulso + .25 * (.08 + s.largo * 1.9); }
+}
+void secPaso(Motor* m, int k, int paso, int nota, float fz, float largo, float prob) {
+  if (k < 0 || k >= CAPAS || paso < 0 || paso >= PASOS) return; auto& s = m->sec[k][paso];
+  s.nota = nota < 0 ? -1 : std::clamp(nota, 0, 127); s.fz = lim(fz, 0.f, 1.f); s.largo = lim(largo, 0.f, 1.f); s.prob = lim(prob, 0.f, 1.f); }
+int secPos(Motor* m) { return m->secPos; }
 void tempo(Motor* m, float bpm) { m->bpm = lim(bpm, 30.f, 300.f); }
-void compas(Motor* m, double p) { m->pulsoExt = p; }
+void compas(Motor* m, double p) { m->pulsoExt = p; m->extEdad = 0; }
 void todasOff(Motor* m) { m->arpN = 0; m->apretadas = 0; m->arpSuena = -1; for (auto& c : m->c) for (auto& v : c.v) { v.gate = false; v.amp.suelta(); v.fil.suelta(); } }
 void rueda(Motor* m, float v) { m->wheel = lim(v, 0.f, 1.f); }
 void doblar(Motor* m, float v) { m->bend = lim(v, -1.f, 1.f); }
@@ -505,7 +530,7 @@ int largoMuestra(Motor* m, int lugar) { if (lugar < 0 || lugar >= MUESTRAS) retu
 
 void procesa(Motor* m, float* L, float* R, int n) {
   n = std::min(n, BLOQUE); std::memset(L, 0, n * 4); std::memset(R, 0, n * 4);
-  arpAvanza(m, n);
+  arpAvanza(m, n); secAvanza(m);
   float envL[BLOQUE] = {0}, envR[BLOQUE] = {0};
   const bool b = m->mz[MCAPAB] > .5f;
   for (int k = 0; k < (b ? 2 : 1); k++) {

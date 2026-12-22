@@ -28,7 +28,7 @@ enum P {
 
 // Mezcla de las dos capas y sala compartida
 enum M { MMODO, MPUNTO, MVOLA, MVOLB, MSALA, MBRILLO, MVOL, MCAPAB,
-         MARP, MARPMODO, MARPVEL, MARPOCT, MARPGATE, MARPHOLD, NM };  // arpegiador: encendido, sube/baja/ambos/azar, ritmo, octavas, largo, sostener
+         MARP, MARPMODO, MARPVEL, MARPOCT, MARPGATE, MARPHOLD, MSEC, MSWING, NM };  // arpegiador: encendido, sube/baja/ambos/azar, ritmo, octavas, largo, sostener
 
 struct Motor;
 Motor* crea(float sr, uint32_t semilla);
@@ -52,5 +52,9 @@ int largoMuestra(Motor*, int lugar);
 void procesa(Motor*, float* L, float* R, int n);
 const float* osciloscopio(Motor*);     // 128 valores recientes
 int vocesActivas(Motor*);
+// Secuenciador: 16 pasos por capa (dieciseisavos). nota < 0 = paso apagado. MSEC lo arranca, MSWING lo columpia.
+constexpr int PASOS = 16;
+void secPaso(Motor*, int capa, int paso, int nota, float fuerza, float largo, float prob);
+int secPos(Motor*);   // paso que suena ahora, -1 si esta parado
 
 } // namespace ave

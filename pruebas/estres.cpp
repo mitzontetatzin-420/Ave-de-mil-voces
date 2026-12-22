@@ -22,6 +22,8 @@ int main(int argc, char** argv) {
       if (rand() % 200 == 0) todasOff(m);
       if (rand() % 50 == 0) { int c = rand() % 2; ponParam(m, c, rand() % NP, rf()); }
       if (rand() % 300 == 0) ponAve(m, rand() % 2, rand() % 5);
+      if (rand() % 10 == 0) secPaso(m, rand() % 3 - (rand() % 5 == 0), rand() % 18 - 1, rand() % 140 - 10, rf(), rf(), rf());
+      if (rand() % 400 == 0) ponMezcla(m, MSEC, rf());
       if (rand() % 100 == 0) vuelo(m, rf(), rf());
       if (rand() % 100 == 0) doblar(m, rf() * 2 - 1);
       procesa(m, L, R, 128);

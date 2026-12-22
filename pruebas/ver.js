@@ -7,7 +7,7 @@ for(const [nom,op] of [['cel',{viewport:{width:844,height:390},deviceScaleFactor
  await p.click('#portada');await p.waitForTimeout(700);
  const t=await p.$('#teclas .b:nth-child(8)');const bb=await t.boundingBox();await p.mouse.move(bb.x+bb.width/2,bb.y+bb.height*.7);await p.mouse.down();await p.waitForTimeout(900);
  await p.screenshot({path:`${D}/${nom}-1tocar.png`});await p.mouse.up();
- for(const pag of ['sonido','filtro','mov','efectos','cantos','mezcla']){await p.evaluate(x=>{S.pag=x;render()},pag);await p.waitForTimeout(150);await p.screenshot({path:`${D}/${nom}-2${pag}.png`})}
+ for(const pag of ['secuencia','sonido','filtro','mov','efectos','cantos','mezcla']){await p.evaluate(x=>{S.pag=x;render()},pag);await p.waitForTimeout(150);await p.screenshot({path:`${D}/${nom}-2${pag}.png`})}
  await p.evaluate(()=>{S.edit=1;S.pag='sonido';render()});await p.waitForTimeout(150);await p.screenshot({path:`${D}/${nom}-3clarin.png`});
  await p.evaluate(()=>hojaSonidos());await p.waitForTimeout(200);await p.screenshot({path:`${D}/${nom}-4hoja.png`});
  for(const a of [3,2,1]){await p.evaluate(x=>{cierraHoja();S.edit=0;cambiaAve(x,true);S.pag='tocar';render()},a);await p.waitForTimeout(200);await p.screenshot({path:`${D}/${nom}-5ave${a}.png`})}
