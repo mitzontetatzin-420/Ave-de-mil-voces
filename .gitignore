@@ -1,0 +1,8 @@
+motor.wasm
+web/
+*.keystore
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+node_modules/
