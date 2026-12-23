@@ -29,7 +29,7 @@ public class MainActivity extends Activity {
     // La pantalla ocupa todo, incluso junto a la camara; solo se le avisa a la pagina cuanto mide la muesca de cada lado
     w.setOnApplyWindowInsetsListener((v, i) -> { if (Build.VERSION.SDK_INT >= 28) { DisplayCutout c = i.getDisplayCutout(); float d = getResources().getDisplayMetrics().density;
         bordes = c == null ? "0,0,0,0" : (c.getSafeInsetLeft() / d) + "," + (c.getSafeInsetTop() / d) + "," + (c.getSafeInsetRight() / d) + "," + (c.getSafeInsetBottom() / d); ponBordes(); } return i; });
-    marco = new android.widget.FrameLayout(this); marco.setBackgroundColor(0xff120C26); marco.addView(w); setContentView(marco);
+    marco = new android.widget.FrameLayout(this); marco.setBackgroundColor(0xff120C26); marco.addView(w); setContentView(marco); inmersivo();
     w.loadUrl(CASA); midi = new Midi(this, aviso);
     if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::atras); }
   @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { if (c == 7 && pidioMicro != null) { if (r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED) pidioMicro.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE}); else pidioMicro.deny(); pidioMicro = null; } }
@@ -41,7 +41,13 @@ public class MainActivity extends Activity {
   void ponBordes() { if (w == null) return; String[] b = bordes.split(","); w.evaluateJavascript("(function(s){s.setProperty('--sa-l','" + b[0] + "px');s.setProperty('--sa-t','" + b[1] + "px');s.setProperty('--sa-r','" + b[2] + "px');s.setProperty('--sa-b','" + b[3] + "px')})(document.documentElement.style)", null); }
   void atras() { w.evaluateJavascript("window.atras&&atras()", r -> { if (!"true".equals(r)) moveTaskToBack(true); }); }
   @Override public void onBackPressed() { atras(); }
-  @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) w.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION); }
+  // Pantalla completa sin barras: se pide al nacer, al volver y al recuperar el foco (no basta con el foco)
+  void inmersivo() { if (w == null) return;
+    if (Build.VERSION.SDK_INT >= 30) { getWindow().setDecorFitsSystemWindows(false); WindowInsetsController c = getWindow().getInsetsController();
+      if (c != null) { c.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars()); c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); } }
+    else w.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION); }
+  @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) inmersivo(); }
+  @Override protected void onResume() { super.onResume(); inmersivo(); }
   @Override protected void onStart() { super.onStart(); w.onResume(); if (sonando) new Thread(Motor::arranca).start(); }
   @Override protected void onStop() { super.onStop(); if (toma != null) guarda(); w.onPause(); if (sonando) Motor.para(); }
   @Override protected void onDestroy() { if (midi != null) midi.fin(); if (wifi != null && wifi.isHeld()) wifi.release(); w.destroy(); super.onDestroy(); }
