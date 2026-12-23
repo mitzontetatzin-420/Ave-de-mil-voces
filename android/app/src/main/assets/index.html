@@ -582,8 +582,8 @@ ajustes(){const s=el('section','pag');s.append(titulo('Ajustes','Afinación, fue
  const lp=el('label','campo');lp.append('Pads como botones: ',sel(S.aj.pads,[[0,'Ninguno']].concat(canales.slice(1)),v=>{S.aj.pads=v;aplicaAjustes();persiste()}));
  s.append(grupo('Canales MIDI',lc,lp));
  const gm=el('div','fila');const ap=el('button','pill');ap.textContent='Mapear una perilla';ap.onclick=()=>{S.pag='sonido';render();empiezaAprender(null)};
- const as=el('button','pill');as.textContent='Asistente MiniLab MkII';as.onclick=()=>{arranca();abreAsistente()};const bo=el('button','pill');bo.textContent='Borrar mapeo';bo.onclick=()=>{if(!MAPA.length)return;if(confirm('¿Borrar todo el mapeo de tu controlador?')){MAPA=[];guardaMapa();render()}};gm.append(as,ap,bo);
- const gmap=grupo('Controlador MIDI',gm);const lista=el('div','mapa');if(!MAPA.length){const n=el('p','nota');n.textContent='Sin mapeo. Con el asistente, giras las 16 perillas y tocas los 8 pads de tu MiniLab y quedan asignadas. O toca «Mapear una perilla», elige una perilla de la app y mueve la de tu controlador.';lista.append(n)}
+ const as=el('button','pill');as.textContent='Asistente para tu controlador';as.onclick=()=>{arranca();abreAsistente()};const mb=el('button','pill');mb.textContent='Mapear un botón';mb.onclick=()=>{arranca();hoja('¿Qué hará el botón?',l=>{BOTONES_PRIORIDAD.forEach(a=>{const b=el('button','op');b.textContent=DESTINOS[a];b.onclick=()=>{cierraHoja();empiezaAprender(a)};l.append(b)})})};const bo=el('button','pill');bo.textContent='Borrar mapeo';bo.onclick=()=>{if(!MAPA.length)return;if(confirm('¿Borrar todo el mapeo de tu controlador?')){MAPA=[];guardaMapa();render()}};gm.append(as,ap,mb,bo);
+ const gmap=grupo('Controlador MIDI',gm);const lista=el('div','mapa');if(!MAPA.length){const n=el('p','nota');n.textContent='Sin mapeo. Sirve cualquier controlador MIDI. Con el asistente mueves sus perillas y tocas sus pads uno por uno, o mapea a mano: «Mapear una perilla» (tocas una perilla de la app y mueves la tuya) o «Mapear un botón» (eliges qué hace y tocas el botón).';lista.append(n)}
  MAPA.forEach((m,j)=>{const r=el('div','renglon');const a=el('span');a.textContent=nombreFuente(m)+(m.rel?' (sin fin)':'');const b=el('b');b.textContent=DESTINOS[m.dest]||m.dest;const x=el('button','x');x.textContent='✕';x.setAttribute('aria-label','Quitar');x.onclick=()=>{MAPA.splice(j,1);guardaMapa();render()};r.append(a,b,x);lista.append(r)});gmap.append(lista);s.append(gmap);
  const re=el('button','pill');re.textContent='Restablecer todo de fábrica';re.onclick=()=>{if(confirm('Se borran tus ajustes, mezclas, secuencia y estado (tus 5 sonidos guardados y tus cantos se quedan). ¿Seguir?')){['ave-estado','ave-mezclas','ave-patrones','ave-mapa','ave-fondo'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});location.reload()}};
  s.append(grupo('Empezar de cero',re));return s},
@@ -645,8 +645,11 @@ function aplicaAjustes(){if(NAT){try{NAT.latencia(S.aj.lat)}catch(e){}try{NAT.aj
 // ================= mapeo MIDI =================
 let MAPA=leeLS('ave-mapa',[]),aprende=null,asistente=null;
 const DESTINOS={'p:corte':'Corte','p:reso':'Resonancia','p:fenv':'Envolvente del filtro','p:a2':'Timbre 2','p:a3':'Timbre 3','p:a1':'Timbre 1','p:lvel':'Velocidad del LFO','p:lfiltro':'LFO al filtro','p:canto':'Canto real','p:aa':'Ataque','p:ar':'Final','p:dcant':'Distorsión','p:coro':'Coro','p:emezcla':'Eco','p:etiempo':'Tiempo del eco','p:renvio':'Sala','p:vol':'Volumen de la capa','p:calor':'Calor','m:vola':'Volumen A','m:volb':'Volumen B','m:vol':'Volumen general','m:swing':'Columpio',
- 'a:sec':'Tocar / parar secuencia','a:capa':'Cambiar capa A / B','a:teclado':'Solo una capa / las dos','a:arp':'Arpegio','a:hold':'Sostener','a:ant':'Sonido anterior','a:sig':'Sonido siguiente','a:canto':'Canto original'};
+ 'a:sec':'Tocar / parar secuencia','a:capa':'Cambiar capa A / B','a:teclado':'Solo una capa / las dos','a:arp':'Arpegio','a:hold':'Sostener','a:ant':'Sonido anterior','a:sig':'Sonido siguiente','a:canto':'Canto original','a:grabar':'Grabar lo que tocas','a:oct+':'Subir una octava','a:oct-':'Bajar una octava'};
 const MINILAB=[['p:corte','p:reso','p:fenv','p:a2','p:a3','p:lvel','p:lfiltro','p:canto','p:aa','p:ar','p:dcant','p:coro','p:emezcla','p:etiempo','p:renvio','p:vol'],['a:sec','a:capa','a:teclado','a:arp','a:hold','a:ant','a:sig','a:canto']];
+// para cualquier controlador: lo mas util primero
+const PERILLAS_PRIORIDAD={4:['p:corte','p:reso','p:canto','p:renvio'],8:['p:corte','p:reso','p:aa','p:ar','p:canto','p:dcant','p:emezcla','p:renvio'],16:MINILAB[0]};
+const BOTONES_PRIORIDAD=['a:sec','a:capa','a:arp','a:hold','a:ant','a:sig','a:teclado','a:canto','a:oct+','a:oct-','a:grabar'];
 function guardaMapa(){guardaLS('ave-mapa',MAPA)}
 function nombreFuente(x){return (x.tipo=='cc'?'CC '+x.num:'Nota '+nombreNota(x.num))+' · canal '+(x.ch+1)}
 function accion(id){arranca();const q=S.sec;switch(id){
@@ -656,7 +659,9 @@ function accion(id){arranca();const q=S.sec;switch(id){
  case 'arp':S.mz[MI.arp]=S.mz[MI.arp]>.5?0:1;E('setM',MI.arp,S.mz[MI.arp]);say(S.mz[MI.arp]>.5?'Arpegio encendido':'Arpegio apagado',1500);break;
  case 'hold':sostener=!sostener;if(!sostener)soltarSostenidas();say(sostener?'Sostener':'Sostener apagado',1500);break;
  case 'ant':case 'sig':{const b=$('#preset .ar[data-p="'+(id=='ant'?-1:1)+'"]');b&&b.click();break}
- case 'canto':cantoOriginal(C().ave,null);break}
+ case 'canto':cantoOriginal(C().ave,null);break;
+ case 'grabar':$('#bgraba').click();break;
+ case 'oct+':case 'oct-':{const t=Math.round(S.mz[MI.transp]*24)-12+(id=='oct+'?12:-12);const v=Math.max(-12,Math.min(12,t));S.mz[MI.transp]=(v+12)/24;E('setM',MI.transp,S.mz[MI.transp]);say('Transponer '+(v>0?'+':'')+v,1500);break}}
  persiste();if(['sec','arp','teclado'].includes(id)&&S.pag!='ajustes')render()}
 function aplicaMapa(x,v){const [t,id]=x.dest.split(':');let cur=t=='p'?C().p[I[id]]:t=='m'?S.mz[MI[id]]:0;
  if(t=='a'){return accion(id)}
@@ -682,13 +687,18 @@ function midiMapa(st,a,b){if(asistente&&!$('#hoja').classList.contains('on'))asi
 function empiezaAprender(dest){aprende={dest:dest||null};document.body.classList.add('aprendiendo');say(dest?'Ahora mueve una perilla o toca un pad de tu controlador':'Toca la perilla de la app que quieres controlar',3500)}
 // tocar una perilla de la app mientras se aprende la elige como destino
 document.addEventListener('pointerdown',e=>{if(!aprende||aprende.dest)return;const k=e.target.closest('.k');if(!k)return;let d=null;if(k.dataset.i!=null)d='p:'+NOMBRES[+k.dataset.i];else if(k.dataset.m)d='m:'+k.dataset.m;if(!d)return;e.stopPropagation();e.preventDefault();if(!DESTINOS[d])DESTINOS[d]=k.querySelector('.l')?.textContent||d;empiezaAprender(d)},true);
-function abreAsistente(){asistente={paso:0,lista:MINILAB[0].concat(MINILAB[1]),usados:new Set(),t:0,esperaTecla:true,tecladoCh:null};hojaAsistente()}
-function hojaAsistente(){hoja('Asistente MiniLab',l=>{const d=el('div');d.id='asis';l.append(d)});pintaAsistente()}
+function abreAsistente(perillas,botones,nombre){if(perillas==null){eligeAsistente();return}const lp=PERILLAS_PRIORIDAD[perillas]||[],lb=BOTONES_PRIORIDAD.slice(0,botones);
+ asistente={paso:0,lista:lp.concat(lb),nPer:lp.length,nombre:nombre||'tu controlador',usados:new Set(),t:0,esperaTecla:true,tecladoCh:null};hojaAsistente()}
+function eligeAsistente(){let per=8,bot=8;hoja('Asistente MIDI',l=>{const p=el('p');p.textContent='Funciona con cualquier controlador: Arturia, Akai, Novation, Korg, M-Audio… Dime qué tiene el tuyo y te pido mover cada control.';l.append(p);
+ const seg=(t,ops,v,cb)=>{const g=el('div','grupo');const h=el('h3');h.textContent=t;const d=el('div','seg');ops.forEach(o=>{const b=el('button');b.textContent=o;b.setAttribute('aria-pressed',o==v);b.onclick=()=>{cb(o);[...d.children].forEach(x=>x.setAttribute('aria-pressed',x===b))};d.append(b)});g.append(h,d);return g};
+ l.append(seg('Perillas o deslizadores',[4,8,16],per,v=>per=v),seg('Pads o botones',[0,4,8,16],bot,v=>bot=v));
+ const f=el('div','fila');const ir=el('button','pill');ir.textContent='Empezar';ir.onclick=()=>abreAsistente(per,bot);const ml=el('button','pill');ml.textContent='Arturia MiniLab MkII (16 + 8)';ml.onclick=()=>abreAsistente(16,8,'tu MiniLab');f.append(ir,ml);l.append(f)})}
+function hojaAsistente(){hoja('Asistente MIDI',l=>{const d=el('div');d.id='asis';l.append(d)});pintaAsistente()}
 function cierraAsistente(){asistente=null;cierraHoja();if(S.pag=='ajustes')render()}
-function pintaAsistente(){const d=$('#asis');if(!d||!asistente)return;d.innerHTML='';const A=asistente,n=MINILAB[0].length;const p=el('p','grande');
- if(A.esperaTecla){p.textContent='Conecta tu MiniLab y toca cualquier tecla del teclado para empezar.';d.append(p)}
- else if(A.paso<A.lista.length){const dest=A.lista[A.paso],pad=A.paso>=n;p.innerHTML=pad?`Toca el <b>pad ${A.paso-n+1}</b>`:`Gira la <b>perilla ${A.paso+1}</b>`;const q=el('p');q.textContent='Va a controlar: '+DESTINOS[dest];d.append(p,q)}
- else{p.textContent='¡Listo! Tu MiniLab quedó mapeado.';d.append(p)}
+function pintaAsistente(){const d=$('#asis');if(!d||!asistente)return;d.innerHTML='';const A=asistente,n=A.nPer;const p=el('p','grande');
+ if(A.esperaTecla){p.textContent='Conecta '+A.nombre+' y toca cualquier tecla para empezar.';d.append(p);const q=el('p','nota');q.textContent='Si tu controlador no tiene teclas, toca Saltar.';d.append(q);const sk=el('button','pill');sk.textContent='Saltar';sk.onclick=()=>{A.esperaTecla=false;pintaAsistente()};d.append(sk)}
+ else if(A.paso<A.lista.length){const dest=A.lista[A.paso],pad=A.paso>=n;p.innerHTML=pad?`Toca el <b>pad o botón ${A.paso-n+1}</b>`:`Mueve la <b>perilla ${A.paso+1}</b>`;const q=el('p');q.textContent='Va a controlar: '+DESTINOS[dest];d.append(p,q)}
+ else{p.textContent='¡Listo! '+A.nombre[0].toUpperCase()+A.nombre.slice(1)+' quedó mapeado.';d.append(p)}
  if(A.ultimo){const u=el('p','nota');u.textContent='Último: '+DESTINOS[A.ultimo.dest]+' ← '+nombreFuente(A.ultimo);d.append(u)}
  const prog=el('div','progreso');prog.style.setProperty('--p',(A.paso/A.lista.length*100)+'%');d.append(prog);
  const f=el('div','fila');if(A.paso<A.lista.length&&!A.esperaTecla){const sal=el('button','pill');sal.textContent='Saltar';sal.onclick=()=>{A.paso++;pintaAsistente()};f.append(sal)}const ok=el('button','pill');ok.textContent=A.paso>=A.lista.length?'Terminar':'Cancelar';ok.onclick=cierraAsistente;f.append(ok);d.append(f)}
