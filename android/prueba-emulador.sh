@@ -3,6 +3,7 @@
 # Abre la app en el emulador, corre la prueba interna y guarda capturas y registro
 APK=${1:-/tmp/sal/Ave-de-mil-voces.apk}; P=${2:-mx.naturalwaves.avedemilvoces}; S=/tmp/fotos/${3:-aves}; mkdir -p $S
 foto(){ adb exec-out screencap -p > $S/$1.png; }
+for q in mx.naturalwaves.avedemilvoces mx.naturalwaves.avecanto; do [ "$q" != "$P" ] && adb shell am force-stop $q; done
 adb install -r "$APK"; adb shell settings put secure immersive_mode_confirmations confirmed; adb logcat -c
 adb shell am start -n $P/mx.naturalwaves.avedemilvoces.MainActivity --ez prueba true; sleep 5; foto 1-portada
 for i in $(seq 40); do adb logcat -d | grep -q 'PRUEBA fin\|PRUEBA error' && break; sleep 2; done; foto 2-mezcla
