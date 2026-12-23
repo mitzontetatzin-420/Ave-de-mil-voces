@@ -10,7 +10,7 @@ body{transition:background .35s}
 body.editar{--kb:clamp(84px,25vh,190px)}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
 button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--acento);outline-offset:2px}
-#app{--sl:max(env(safe-area-inset-left),var(--sa-l,0px));--sr:max(env(safe-area-inset-right),var(--sa-r,0px));display:grid;grid-template-columns:calc(var(--rail) + var(--sl)) 1fr;grid-template-rows:auto 1fr var(--kb);height:100dvh;padding:0 var(--sr) 0 0}
+#app{--sl:max(env(safe-area-inset-left),var(--sa-l,0px));--sr:max(env(safe-area-inset-right),var(--sa-r,0px));display:grid;grid-template-columns:calc(var(--rail) + var(--sl)) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) var(--kb);height:100dvh;width:100vw;overflow:hidden;padding:0 var(--sr) 0 0}
 /* el riel llega hasta la orilla y sus botones se apartan de la camara */
 /* riel */
 #riel{grid-row:1/4;display:flex;flex-direction:column;gap:2px;padding:6px 5px 6px calc(5px + var(--sl));background:rgba(0,0,0,.18);border-right:1px solid var(--linea);overflow:auto;scrollbar-width:none}
@@ -18,19 +18,25 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--acento);ou
 #riel button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #riel button[aria-current=page]{background:var(--acento);color:var(--suelo)}
 /* barra de arriba */
-header{display:flex;align-items:center;gap:8px;padding:6px 10px;min-height:52px;border-bottom:1px solid var(--linea)}
-.capa{display:flex;align-items:center;gap:7px;padding:4px 10px 4px 4px;border-radius:14px;border:1.5px solid var(--linea);min-width:0;max-width:34vw;text-align:left}
+header{display:flex;align-items:center;gap:8px;padding:6px 10px;min-height:52px;min-width:0;overflow:hidden;border-bottom:1px solid var(--linea)}
+.capa{display:flex;align-items:center;gap:7px;padding:4px 10px 4px 4px;border-radius:14px;border:1.5px solid var(--linea);flex:0 1 190px;min-width:96px;text-align:left;overflow:hidden}
+.capa>span:last-child{min-width:0;overflow:hidden}
 .capa[aria-pressed=true]{border-color:var(--acento);background:rgba(255,255,255,.06)}
 .capa .ico{width:36px;height:36px;flex:none;border-radius:10px;display:grid;place-items:center}
 .capa .ico svg{width:34px;height:34px}
-.capa b{display:block;font-size:15px;font-weight:750;line-height:1.05;white-space:nowrap}
-.capa small{display:block;font-size:12px;color:var(--tenue);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:22vw}
+.capa b{display:inline;font-size:15px;font-weight:750;line-height:1.05;white-space:nowrap}
+.capa>span:last-child>span:first-child{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.capa small{display:block;font-size:12px;color:var(--tenue);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .capa .letra{font-size:11px;font-weight:800;color:var(--acento)}
 .capa.apagada{opacity:.45}
-#preset{flex:1;min-width:0;display:flex;align-items:center;gap:4px;justify-content:center}
-#preset .nm{flex:0 1 auto;min-width:0;font-size:clamp(17px,2.6vw,26px);font-weight:780;font-stretch:78%;padding:4px 12px;border-radius:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:38vw}
-#preset .ar{width:40px;height:40px;border-radius:50%;font-size:22px;font-weight:700;display:grid;place-items:center;border:1.5px solid var(--linea)}
-.est{display:flex;gap:6px;align-items:center}
+#preset{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:4px;justify-content:center}
+#preset .nm{flex:0 1 auto;min-width:0;font-size:clamp(17px,2.6vw,26px);font-weight:780;font-stretch:78%;padding:4px 12px;border-radius:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#preset .ar{flex:none;width:40px;height:40px;border-radius:50%;font-size:22px;font-weight:700;display:grid;place-items:center;border:1.5px solid var(--linea)}
+.est{display:flex;gap:6px;align-items:center;flex:none}
+/* tablets en vertical (Android 16 ya no deja fijar horizontal en pantallas grandes) */
+@media (orientation:portrait) and (min-width:600px){#ptocar.on{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}#lado{padding:10px 14px 12px}#vuelo{min-height:clamp(160px,22vh,260px)}#app{--kb:clamp(150px,20vh,240px)}}
+@media (max-height:400px){#riel{gap:0;padding-top:3px;padding-bottom:3px}#riel button{min-height:36px;padding:3px 0 2px;font-size:10px}#riel button svg{width:20px;height:20px}}
+@media (max-width:860px){.capa{flex-basis:150px}.capa small{font-size:11px}}
 .pill{padding:7px 11px;border-radius:99px;border:1.5px solid var(--linea);font-size:13px;font-weight:650;white-space:nowrap;min-height:36px}
 .pill[aria-pressed=true]{background:var(--acento);border-color:var(--acento);color:var(--suelo)}
 .pill.rojo[aria-pressed=true]{background:#ff3b3b;border-color:#ff3b3b;color:#fff}
@@ -228,18 +234,33 @@ header{border-bottom:1px solid color-mix(in srgb,var(--oro) 30%,transparent)}
 #msg{background:linear-gradient(135deg,#FFF0BE,var(--oro));color:#2a1d08}
 @media (prefers-reduced-motion:reduce){#escena .ave{animation:none}}
 /* secuenciador */
-.pasos{flex-basis:100%;display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:5px;margin:2px 6px 10px 0}
-@media (max-width:760px){.pasos{grid-template-columns:repeat(8,minmax(0,1fr))}}
-.paso{min-height:52px;border-radius:12px;border:1px solid color-mix(in srgb,var(--oro) 30%,transparent);background:color-mix(in srgb,var(--suelo) 78%,transparent);display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:5px 6px;text-align:left;transition:transform .08s}
-.paso:nth-child(4n+1){border-color:color-mix(in srgb,var(--oro) 65%,transparent)}
+.secbar{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 6px 6px 0}
+.secbar .play{min-width:104px;font-size:15px;min-height:42px}
+.tempo{display:flex;align-items:center;border:1.5px solid var(--linea);border-radius:99px;min-height:42px}
+.tempo button{width:42px;height:40px;font-size:22px;font-weight:700;border-radius:99px}
+.tempo b{min-width:76px;text-align:center;font-size:14px;font-weight:750}
+.rejilla{flex-basis:100%;display:grid;grid-template-columns:58px repeat(16,minmax(0,1fr));gap:4px;margin:0 6px 6px 0}
+.rejilla .num{font-size:11px;font-weight:700;color:var(--tenue);text-align:center;border-radius:6px}
+.rejilla .num:nth-child(4n+2){color:var(--oro)}
+.rejilla .num.ahora{background:var(--oro);color:#21160a}
+.capasec{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:2px 6px;border-radius:12px;border:1.5px solid var(--linea);min-width:0;overflow:hidden}
+.capasec b{font-size:16px;font-weight:800;line-height:1}.capasec small{font-size:11px;color:var(--tenue);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.capasec[aria-pressed=true]{background:linear-gradient(135deg,#FFF0BE,var(--oro) 50%,var(--oro2));border-color:transparent}.capasec[aria-pressed=true] b,.capasec[aria-pressed=true] small{color:#2a1d08}
+.capasec.apagada,.paso.apagada{opacity:.4}
+.grupo.editor{flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 10px}.editor .fila{flex-wrap:nowrap;gap:0}.editor .k{width:64px}.editor .k svg{width:44px;height:44px}.editor .k .v{font-size:12px}.editor .k .l{font-size:11px}
+.editor .cab{display:flex;align-items:center;gap:8px}.editor .cab h3{min-width:104px;text-align:center}.editor .cab .pill{width:40px;font-size:20px;padding:0}
+@media (max-height:420px){.paso{min-height:34px}.rejilla{gap:3px;margin-bottom:4px}.secbar{margin-bottom:4px}.secbar .play,.tempo,.secbar .pill{min-height:34px}.tempo button{height:32px;width:36px}.grupo.editor{padding:2px 8px 4px}.editor .k svg{width:30px;height:30px}.editor .k .v{font-size:11.5px;line-height:1.1}.editor .k .l{font-size:10.5px;line-height:1.1}.editor .ayuda{font-size:12.5px}}
+.editor .ayuda{font-size:13.5px;line-height:1.35;max-width:62ch;color:var(--tinta)}.editor .ayuda b{color:var(--oro)}
+.paso{min-height:46px;min-width:0;border-radius:12px;border:1px solid color-mix(in srgb,var(--oro) 30%,transparent);background:color-mix(in srgb,var(--suelo) 78%,transparent);display:flex;align-items:center;justify-content:center;padding:2px;text-align:center;transition:transform .08s}
+.paso[data-i='0'],.paso[data-i='4'],.paso[data-i='8'],.paso[data-i='12']{border-color:color-mix(in srgb,var(--oro) 70%,transparent);border-width:1.5px}
 .paso small{font-size:11px;font-weight:700;color:var(--tenue)}
-.paso b{font-size:15px;font-weight:800;font-stretch:80%}
+.paso b{font-size:clamp(11px,1.6vw,15px);font-weight:800;font-stretch:75%;white-space:nowrap;overflow:hidden}
 .paso.on{background:linear-gradient(160deg,color-mix(in srgb,var(--c1) calc(var(--f)*100%),var(--suelo)),color-mix(in srgb,var(--oro) calc(var(--f)*85%),var(--suelo)));color:#21160a;border-color:transparent}
 .paso.on small{color:rgba(33,22,10,.65)}
 .paso.duda{border:2px dashed var(--oro)}
 .paso.sel{outline:3px solid var(--oro);outline-offset:1px}
 .paso.ahora{box-shadow:0 0 0 2px #FFF6D6,0 0 18px var(--oro);transform:translateY(-2px)}
-.grupo.editor{flex-basis:100%;max-width:640px}
+.grupo.editor{flex-basis:100%;max-width:760px}
 .grupo.editor h3{color:var(--oro)}
 /* mini mezcla de capas en Tocar */
 .mezclita{display:flex;flex-direction:column;gap:6px;margin-top:8px}
@@ -463,9 +484,9 @@ tocar(){if(CANTO)return tocarCanto();const s=el('section','pag');s.id='ptocar';
  const arp=el('button','pill');arp.textContent='Arpegio';arp.setAttribute('aria-pressed',S.mz[MI.arp]>.5);arp.onclick=()=>{arranca();S.mz[MI.arp]=S.mz[MI.arp]>.5?0:1;E('setM',MI.arp,S.mz[MI.arp]);arp.setAttribute('aria-pressed',S.mz[MI.arp]>.5);persiste();say(S.mz[MI.arp]>.5?'Arpegio encendido: sus ajustes están en Mezcla':'Arpegio apagado',2500)};
  const hold=el('button','pill');hold.textContent='Sostener';hold.id='bhold';hold.setAttribute('aria-pressed',sostener);hold.onclick=()=>{sostener=!sostener;hold.setAttribute('aria-pressed',sostener);if(!sostener)soltarSostenidas()};
  const tq=el('button','pill');tq.textContent=textoTeclado();tq.setAttribute('aria-pressed',S.teclado=='dos');tq.onclick=()=>{arranca();S.teclado=S.teclado=='dos'?'elegida':'dos';if(S.teclado=='dos'){ponEnc(0,true);ponEnc(1,true)}syncTeclado();persiste();render();say(S.teclado=='dos'?'El teclado toca las dos capas a la vez (juntas, divididas o por fuerza: en Mezcla)':'El teclado toca solo la capa elegida arriba: toca A o B para cambiar',3200)};
- const co=el('button','pill');co.textContent='▶ Canto';co.title='Escuchar el canto original del ave';co.onclick=()=>cantoOriginal(C().ave,co);minis.append(co,tq,arp,hold);lado.append(mezclita(),minis);s.append(esc,lado);vuelo(v);return s},
+ minis.append(tq,arp,hold);lado.append(mezclita(),minis);s.append(esc,lado);vuelo(v);return s},
 sonido(){const s=el('section','pag');s.id='psonido';const a=C().ave,c=C();s.append(titulo('Voz de '+AVES[a].n,AVES[a].d));
- {const gc=grupo('Canto real del '+AVES[a].n,K('canto'),opciones(I.cfijo,['Sigue el teclado','Tono original']),opciones(I.clazo,['Una vez','En lazo']),K('cini'));const oye=el('button','pill');oye.textContent='▶ Escuchar original';oye.onclick=()=>cantoOriginal(a,oye);gc.querySelector('.fila').append(oye);const n=el('p','nota');n.textContent='Sube «Canto real» para mezclar la grabación del ave con su sonido; el filtro, la distorsión y los efectos la transforman.';gc.append(n);s.append(gc)}
+ {const fm=op(C().p[I.cmodo],3);const gc=grupo('Canto real del '+AVES[a].n,K('canto'),opciones(I.cmodo,['Afinado','Nube','Trinos'],null,()=>render()),...(fm==0?K('cini','ctam'):fm==1?K('cini','ctam','cdens','crec'):K('ctam')));const n=el('p','nota');n.textContent=['Afinado: la grabación del ave suena en la nota que tocas. Posición elige qué parte del canto.','Nube: el canto se estira en granos, ideal para fondos. Recorrido lo hace avanzar solo.','Trinos: cada tecla dispara un trino distinto del canto.'][fm]+' Sube «Canto real» para mezclarlo con el sonido del ave.';gc.append(n);s.append(gc)}
  if(a==2){s.append(grupo('Fuente',opciones(I.fuente,['Canto sintético','Mi canto grabado'],'grande',()=>render())));
   if(c.p[I.fuente]<.5){s.append(grupo('Especie',opciones(I.a1,ESPECIES,'grande')));s.append(grupo('Canto',K('a2','a3','a4','a5','a6','libre','ruido'),K('octava','fino')))}
   else{s.append(grupo('Lugar',lugaresMini()));s.append(grupo('Cómo suena',K('a1','a2'),opciones(I.a3,['Una vez','En lazo']),K('a4','a5'),opciones(I.a6,['Normal','Al revés'])),grupo('Afinación',K('octava','fino')))}}
@@ -480,20 +501,32 @@ mov(){const s=el('section','pag');s.append(titulo('Movimiento','Cómo nace y se 
  s.append(grupo('Volumen',K('aa','ad','as','ar','vel')),grupo('LFO',opciones(I.lforma,['Seno','Triángulo','Sierra','Cuadro','Azar']),K('lvel','ltono','lfiltro','ltimbre')),grupo('Notas',opciones(I.modo,['Varias','Una','Ligadas']),K('glide','ancho','bend')));return s},
 efectos(){const s=el('section','pag');s.append(titulo('Efectos','Distorsiona, ensancha y repite. La sala la comparten las dos capas.'));
  s.append(grupo('Distorsión',opciones(I.dtipo,['Suave','Dura','Plegado','Bits']),K('dcant')),grupo('Espacio',K('coro','emezcla','etiempo','eretro','ebrillo','renvio')),grupo('Capa',K('vol','paneo')),grupo('Sala',perillaM('sala','Tamaño'),perillaM('brillo','Brillo')));return s},
-secuencia(){const s=el('section','pag');s.append(titulo('Secuencia','La app toca sola un patrón de 16 pasos por capa, a tiempo con el tempo, Link o el reloj MIDI.'));const q=S.sec;
- const tr=el('div','seg grande');const play=el('button');const pp=()=>{const c=S.mz[MI.sec]>.5;play.textContent=c?'■ Parar':'▶ Tocar';play.setAttribute('aria-pressed',c)};pp();
+secuencia(){const s=el('section','pag');s.append(titulo('Secuencia','Dos filas de 16 pasos, una por capa, que se tocan solas a tiempo.'));const q=S.sec;if(q.edit!=S.edit){q.edit=S.edit;q.sel=-1}
+ // barra: tocar, tempo, grabar, borrar
+ const bar=el('div','secbar');
+ const play=el('button','pill play');const pp=()=>{const c=S.mz[MI.sec]>.5;play.textContent=c?'■ Parar':'▶ Tocar';play.setAttribute('aria-pressed',c)};pp();
  play.onclick=()=>{arranca();S.mz[MI.sec]=S.mz[MI.sec]>.5?0:1;E('setM',MI.sec,S.mz[MI.sec]);if(S.mz[MI.sec]>.5)mandaSec();pp();persiste()};
- const gr=el('button');const pg=()=>{gr.textContent='● Grabar notas';gr.setAttribute('aria-pressed',!!q.grabar)};pg();gr.onclick=()=>{q.grabar=!q.grabar;pg();persiste();say(q.grabar?'Toca el teclado mientras corre: cada nota se guarda en el paso que suena':'Grabación de notas apagada')};
- const bo=el('button');bo.textContent='Borrar capa';bo.onclick=()=>{q.capas[q.edit]=Array.from({length:16},pasoVacio);q.sel=-1;mandaSec();persiste();render();say('Capa '+(q.edit?'B':'A')+' sin notas')};
- tr.append(play,gr,bo);s.append(grupo('Transporte',tr));
- const ca=el('div','seg grande');[0,1].forEach(k=>{const b=el('button');b.textContent=(k?'B · ':'A · ')+AVES[S.capas[k].ave].n;b.setAttribute('aria-pressed',q.edit==k);b.onclick=()=>{q.edit=k;q.sel=-1;persiste();render()};ca.append(b)});
- s.append(grupo('Capa que editas',ca),grupo('Ritmo',perillaM('swing','Columpio')));
- const g=el('div','pasos');g.id='pasos';for(let i=0;i<16;i++){const b=el('button','paso');b.innerHTML='<small>'+(i+1)+'</small><b></b>';b.onclick=()=>{arranca();const x=q.capas[q.edit][i];if(q.sel==i&&x.n>=0){x.n=-1}else{if(x.n<0)x.n=ultimaNota();q.sel=i}mandaPaso(q.edit,i);persiste();pintaPasos();pintaEditor()};g.append(b)}s.append(g);
+ const tempo=el('div','tempo');const tv=el('b');const pt=()=>{tv.textContent=RELOJ.vivo?'Reloj MIDI':Math.round(S.bpm)+' BPM'};pt();
+ const menos=el('button');menos.textContent='−';menos.setAttribute('aria-label','Más lento');const mas=el('button');mas.textContent='+';mas.setAttribute('aria-label','Más rápido');
+ const cambia=d=>{if(RELOJ.vivo){say('El tempo lo marca el reloj MIDI');return}S.bpm=Math.max(40,Math.min(240,Math.round(S.bpm)+d));E('bpm',S.bpm);pt();persiste()};
+ let rep=null;const aprieta=(b,d)=>{b.onpointerdown=e=>{e.preventDefault();cambia(d);let n=0;rep=setInterval(()=>cambia(++n>8?d*5:d),180)};b.onpointerup=b.onpointerleave=b.onpointercancel=()=>clearInterval(rep)};aprieta(menos,-1);aprieta(mas,1);
+ tempo.append(menos,tv,mas);
+ const gr=el('button','pill rojo');const pg=()=>{gr.textContent=q.grabar?'● Grabando notas':'● Grabar notas';gr.setAttribute('aria-pressed',!!q.grabar)};pg();gr.onclick=()=>{q.grabar=!q.grabar;pg();persiste();say(q.grabar?'Dale ▶ Tocar y toca el teclado: cada nota se guarda en el paso que va sonando':'Ya no se graban notas')};
+ const bo=el('button','pill');bo.textContent='Borrar…';bo.onclick=()=>hojaBorrarSec();
+ bar.append(play,tempo,gr,bo);if(secDeshacer){const un=el('button','pill');un.textContent='↶ Deshacer';un.onclick=()=>{q.capas=secDeshacer;secDeshacer=null;q.sel=-1;mandaSec();persiste();render();say('Listo, se recuperó')};bar.append(un)}s.append(bar);
+ // las dos filas de pasos
+ const rj=el('div','rejilla');rj.id='pasos';rj.append(el('span'));for(let i=0;i<16;i++){const n=el('span','num');n.textContent=i+1;rj.append(n)}
+ [0,1].forEach(k=>{const et=el('button','capasec');et.dataset.k=k;et.innerHTML=`<b>${k?'B':'A'}</b><small></small>`;et.querySelector('small').textContent=AVES[S.capas[k].ave].n;et.onclick=()=>{q.sel=-1;secCapa(k)};rj.append(et);
+  for(let i=0;i<16;i++){const b=el('button','paso');b.dataset.k=k;b.dataset.i=i;b.innerHTML='<b></b>';b.setAttribute('aria-label','Capa '+(k?'B':'A')+', paso '+(i+1));
+   b.onclick=()=>{arranca();const x=q.capas[k][i];if(x.n<0){x.n=ultimaNota();q.sel=i}else if(q.edit==k&&q.sel==i){x.n=-1}else{q.sel=i}mandaPaso(k,i);persiste();secCapa(k)};rj.append(b)}});
+ s.append(rj);
  const ed=el('div','grupo editor');ed.id='editorPaso';s.append(ed);
+ // ritmo y patrones guardados
  const gp=el('div','guardar');for(let k=0;k<8;k++){const x=PATRONES[k];const bt=el('button');bt.innerHTML=`<b>${k+1}</b><span></span>`;bt.querySelector('span').textContent=x?x.nombre:'Libre';
   const guarda=()=>{PATRONES[k]={nombre:'Patrón '+(k+1),capas:JSON.parse(JSON.stringify(q.capas)),swing:S.mz[MI.swing]};guardaLS('ave-patrones',PATRONES);say('Patrón guardado en el lugar '+(k+1));render()};
-  bt.onclick=()=>{if(x){q.capas=JSON.parse(JSON.stringify(x.capas));S.mz[MI.swing]=x.swing||0;E('setM',MI.swing,S.mz[MI.swing]);q.sel=-1;mandaSec();persiste();render();say(x.nombre)}else guarda()};bt.oncontextmenu=e=>{e.preventDefault();guarda()};gp.append(bt)}
- const gg=grupo('Mis patrones',gp);const nt=el('p','nota');nt.textContent='Toca un lugar libre para guardar el patrón. Para reemplazar uno ocupado, déjalo apretado.';gg.append(nt);s.append(gg);
+  bt.onclick=()=>{if(x){secDeshacer=JSON.parse(JSON.stringify(q.capas));q.capas=JSON.parse(JSON.stringify(x.capas));S.mz[MI.swing]=x.swing||0;E('setM',MI.swing,S.mz[MI.swing]);q.sel=-1;mandaSec();persiste();render();say('Cargado: '+x.nombre)}else guarda()};bt.oncontextmenu=e=>{e.preventDefault();guarda()};gp.append(bt)}
+ const gg=grupo('Mis patrones',gp);const nt=el('p','nota');nt.textContent='Toca un lugar libre para guardar lo que tienes. Toca uno ocupado para cargarlo; déjalo apretado para guardar encima.';gg.append(nt);
+ s.append(grupo('Ritmo',perillaM('swing','Columpio')),gg);
  requestAnimationFrame(()=>{pintaPasos();pintaEditor();sigueSec()});return s},
 ajustes(){const s=el('section','pag');s.append(titulo('Ajustes','Afinación, fuerza, audio, pantalla y tu controlador MIDI.'));
  const st=v=>{const n=Math.round(v*24)-12;return (n>0?'+':'')+n+' st'};const hzf=v=>Math.round(415+51*v)+' Hz';
@@ -515,7 +548,7 @@ ajustes(){const s=el('section','pag');s.append(titulo('Ajustes','Afinación, fue
  s.append(grupo('Empezar de cero',re));return s},
 cantos(){const s=el('section','pag');s.append(titulo('Cantos','Del 1 al 4 canta cada ave de verdad; el 5 y el 6 son el bosque. Graba o carga los tuyos en cualquier lugar. Clarín los toca y Tecolote los desmenuza.'));
  const g=el('div','lugares');for(let k=0;k<8;k++)g.append(tarjetaLugar(k));s.append(g);
- const n=el('p','nota');n.textContent='Cada canto dura hasta 12 segundos y se guarda en este aparato. Toca la tecla Do central para oír el canto en su tono original. Los sonidos «Mi canto» usan el lugar 7. Si grabas encima de un canto de fábrica, el botón Original lo regresa.';s.append(n);return s},
+ const n=el('p','nota');n.textContent='Cada canto dura hasta 12 segundos y se guarda en este aparato. Los sonidos «Mi canto» usan el lugar 7. Si grabas encima de un canto de fábrica, el botón Original lo regresa.';s.append(n);return s},
 mezcla(){const s=el('section','pag');s.append(titulo('Mezcla','Cada capa es un ave con su propio sonido. Enciende, apaga y ajusta cada una, y elige cuál toca el teclado.'));
  [0,1].forEach(k=>{const b=el('button','pill');const pb=()=>{b.textContent=enc(k)?'Encendida':'Apagada';b.setAttribute('aria-pressed',enc(k))};pb();b.onclick=()=>{ponEnc(k,!enc(k));pb()};s.append(grupo('Capa '+(k?'B':'A')+' · '+AVES[S.capas[k].ave].n,b,perillaM(k?'volb':'vola','Volumen')))});
  const tq=el('div','seg grande');[['elegida','Solo la capa elegida'],['dos','Las dos a la vez']].forEach(([v,t])=>{const b=el('button');b.textContent=t;b.setAttribute('aria-pressed',S.teclado==v);b.onclick=()=>{S.teclado=v;if(v=='dos'){ponEnc(0,true);ponEnc(1,true)}syncTeclado();persiste();render()};tq.append(b)});
@@ -549,16 +582,31 @@ function perillaV(etq,get,set,fmt){const k=el('div','k');k.tabIndex=0;k.innerHTM
  let y0=0,v0=0,id=null;k.addEventListener('pointerdown',e=>{arranca();id=e.pointerId;k.setPointerCapture(id);y0=e.clientY;v0=get();k.classList.add('mov')});
  k.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;set(Math.max(0,Math.min(1,v0+(y0-e.clientY)/160)));pinta()});
  const fin=e=>{if(e.pointerId===id){id=null;k.classList.remove('mov');persiste()}};k.addEventListener('pointerup',fin);k.addEventListener('pointercancel',fin);return k}
-function pintaPasos(){const g=$('#pasos');if(!g)return;const q=S.sec,fila=q.capas[q.edit];[...g.children].forEach((b,i)=>{const x=fila[i];b.classList.toggle('on',x.n>=0);b.classList.toggle('sel',q.sel==i);b.classList.toggle('duda',x.n>=0&&x.p<.99);b.style.setProperty('--f',x.n>=0?(.35+.65*x.f).toFixed(2):'1');b.querySelector('b').textContent=nombreNota(x.n)})}
-function pintaEditor(){const d=$('#editorPaso');if(!d)return;d.innerHTML='';const q=S.sec;if(q.sel<0){const p=el('p','nota');p.textContent='Toca un paso para prenderlo y elegirlo. Con un paso elegido, la tecla que toques es su nota y la selección pasa al siguiente.';d.append(p);return}
- const x=q.capas[q.edit][q.sel],h=el('h3');h.textContent='Paso '+(q.sel+1)+(x.n<0?' (apagado)':'');d.append(h);const f=el('div','fila');const mp=()=>{mandaPaso(q.edit,q.sel);pintaPasos()};
- f.append(perillaV('Nota',()=>x.n<0?.5:(x.n-24)/72,v=>{x.n=24+Math.round(v*72);mp();h.textContent='Paso '+(q.sel+1)},v=>x.n<0?'—':nombreNota(x.n)),
+function pintaPasos(){const g=$('#pasos');if(!g)return;const q=S.sec;
+ g.querySelectorAll('.capasec').forEach(e=>{const k=+e.dataset.k;e.setAttribute('aria-pressed',q.edit==k);e.classList.toggle('apagada',!enc(k));e.title=enc(k)?'':'Esta capa está apagada: no suena'});
+ g.querySelectorAll('.paso').forEach(b=>{const k=+b.dataset.k,i=+b.dataset.i,x=q.capas[k][i];b.classList.toggle('on',x.n>=0);b.classList.toggle('sel',q.edit==k&&q.sel==i);b.classList.toggle('duda',x.n>=0&&x.p<.99);b.classList.toggle('apagada',!enc(k));b.style.setProperty('--f',x.n>=0?(.35+.65*x.f).toFixed(2):'1');b.querySelector('b').textContent=nombreNota(x.n)})}
+function pintaEditor(){const d=$('#editorPaso');if(!d)return;d.innerHTML='';const q=S.sec;
+ if(q.sel<0){const p=el('p','ayuda');p.innerHTML='<b>Toca un paso vacío</b> para prenderlo. <b>Toca uno prendido</b> para elegirlo y cambiarlo; <b>tócalo otra vez</b> para apagarlo. Con un paso elegido, la tecla que toques es su nota.';d.append(p);return}
+ const x=q.capas[q.edit][q.sel],h=el('h3');const ph=()=>{h.textContent=(q.edit?'B':'A')+' · paso '+(q.sel+1)+(x.n<0?' · apagado':'')};ph();const f=el('div','fila');const mp=()=>{mandaPaso(q.edit,q.sel);pintaPasos();ph()};
+ const mueve=d0=>{q.sel=(q.sel+d0+16)%16;pintaPasos();pintaEditor()};const ant=el('button','pill');ant.textContent='‹';ant.setAttribute('aria-label','Paso anterior');ant.onclick=()=>mueve(-1);const sig=el('button','pill');sig.textContent='›';sig.setAttribute('aria-label','Paso siguiente');sig.onclick=()=>mueve(1);
+ const cab=el('div','cab');cab.append(ant,h,sig);
+ f.append(perillaV('Nota',()=>x.n<0?.5:(x.n-24)/72,v=>{x.n=24+Math.round(v*72);mp()},v=>x.n<0?'—':nombreNota(x.n)),
   perillaV('Fuerza',()=>x.f,v=>{x.f=v;mp()},pct),perillaV('Largo',()=>x.l,v=>{x.l=v;mp()},v=>v>.55?'Ligado':pct(v)),perillaV('Probabilidad',()=>x.p,v=>{x.p=v;mp()},pct));
- const quita=el('button','pill');quita.textContent=x.n<0?'Prender':'Apagar';quita.onclick=()=>{if(x.n<0)x.n=ultimaNota();else x.n=-1;mp();persiste();pintaEditor()};f.append(quita);d.append(f)}
+ const quita=el('button','pill');quita.textContent=x.n<0?'Prender paso':'Borrar paso';quita.onclick=()=>{if(x.n<0)x.n=ultimaNota();else x.n=-1;mp();persiste();pintaEditor()};
+ d.append(cab,f,quita)}
+let secDeshacer=null;
+// elegir una fila del secuenciador tambien elige esa capa arriba: el teclado toca el ave de esa fila
+function secCapa(k){const q=S.sec;q.edit=k;if(S.edit!=k){S.edit=k;syncTeclado();pintaCapas();tema()}persiste();pintaPasos();pintaEditor()}
+function hojaBorrarSec(){const q=S.sec;hoja('Borrar en la secuencia',l=>{const p=el('p');p.textContent='Después de borrar puedes recuperarlo con ↶ Deshacer.';l.append(p);
+ const op1=(t,fn)=>{const b=el('button','op');b.textContent=t;b.onclick=()=>{secDeshacer=JSON.parse(JSON.stringify(q.capas));fn();q.sel=-1;mandaSec();persiste();$('#hoja').classList.remove('on');render();say(t+': listo')};l.append(b)};
+ op1('Borrar la capa A · '+AVES[S.capas[0].ave].n,()=>{q.capas[0]=Array.from({length:16},pasoVacio)});
+ op1('Borrar la capa B · '+AVES[S.capas[1].ave].n,()=>{q.capas[1]=Array.from({length:16},pasoVacio)});
+ op1('Borrar todo (A y B)',()=>{q.capas=[Array.from({length:16},pasoVacio),Array.from({length:16},pasoVacio)]});
+ op1('Volver al patrón de ejemplo',()=>{q.capas=secPorOmision().capas})})}
 const ultimaNota=()=>12*S.oct+12;
 let rafSec=0;function sigueSec(){cancelAnimationFrame(rafSec);let ult=-2,tic=0;const loop=now=>{if(!$('#pasos'))return;rafSec=requestAnimationFrame(loop);if(now-tic<33)return;tic=now;
  let p=secAhora;if(NAT&&listo){try{p=+NAT.estado().split(',')[5];if(!Number.isFinite(p))p=-1}catch(e){}}else if(X&&!node){try{p=X.secpos()}catch(e){}}
- if(p!==ult){ult=p;[...$('#pasos').children].forEach((b,i)=>b.classList.toggle('ahora',i==p))}};rafSec=requestAnimationFrame(loop)}
+ if(p!==ult){ult=p;$$('#pasos .paso,#pasos .num').forEach((b,j)=>{const i=b.dataset.i!=null?+b.dataset.i:+b.textContent-1;b.classList.toggle('ahora',i==p)})}};rafSec=requestAnimationFrame(loop)}
 // ================= Canto: el canto como instrumento =================
 const MACROS=[['cini','Posición'],['ctam','Tamaño'],['cdens','Densidad'],['cdisp','Dispersión'],['crec','Recorrido'],['corte','Brillo'],['dcant','Mugre'],['renvio','Espacio']];
 const FORMAS=['Tono','Nube','Rebanadas'],FORMAS_D=['El canto afinado a tu nota: melodías, bajos, acordes','El canto congelado y estirado: colchones y ambientes','Cada tecla o pad dispara un trino del canto'];
@@ -641,8 +689,8 @@ function disenoCanto(){const s=el('section','pag');const fm=formaCanto();s.appen
 let cantoSrc=null,cantoCtx=null,cantoBoton=null;
 function cantoOriginal(a,btn){try{if(cantoSrc){cantoSrc.stop();return}const c=CANTOS[a];if(!c||!c.d){say('Ese lugar no tiene canto todavía');return}
  cantoCtx=cantoCtx||new (window.AudioContext||window.webkitAudioContext)();cantoCtx.resume&&cantoCtx.resume();const b=cantoCtx.createBuffer(1,c.d.length,c.sr||48000);b.copyToChannel?b.copyToChannel(c.d,0):b.getChannelData(0).set(c.d);
- const s=cantoCtx.createBufferSource();s.buffer=b;const g=cantoCtx.createGain();g.gain.value=.9;s.connect(g).connect(cantoCtx.destination);cantoSrc=s;cantoBoton=btn;if(btn){btn.textContent='■ Parar';btn.setAttribute('aria-pressed',true)}
- s.onended=()=>{cantoSrc=null;if(cantoBoton){cantoBoton.textContent=cantoBoton.title?'▶ Canto':'▶ Escuchar original';cantoBoton.setAttribute('aria-pressed',false)}};s.start();say('Canto original: '+(c.nombre||AVES[a].n),2000)}catch(e){say('No se pudo reproducir el canto')}}
+ const s=cantoCtx.createBufferSource();s.buffer=b;const g=cantoCtx.createGain();g.gain.value=.9;s.connect(g).connect(cantoCtx.destination);cantoSrc=s;cantoBoton=btn;if(btn){btn.dataset.txt=btn.dataset.txt||btn.textContent;btn.textContent='■ Parar';btn.setAttribute('aria-pressed',true)}
+ s.onended=()=>{cantoSrc=null;if(cantoBoton){cantoBoton.textContent=cantoBoton.dataset.txt||'▶ Escuchar';cantoBoton.setAttribute('aria-pressed',false)}};s.start();say('Escuchando: '+(c.nombre||'lugar '+(a+1)),2000)}catch(e){say('No se pudo reproducir el canto')}}
 // ================= ajustes =================
 S.aj=Object.assign({lat:2,canal:0,pads:0},S.aj||{});
 function aplicaAjustes(){if(NAT){try{NAT.latencia(S.aj.lat)}catch(e){}try{NAT.ajustesMidi(S.aj.canal,S.aj.pads)}catch(e){}}}
@@ -650,10 +698,10 @@ function aplicaAjustes(){if(NAT){try{NAT.latencia(S.aj.lat)}catch(e){}try{NAT.aj
 let MAPA=leeLS('ave-mapa',[]),aprende=null,asistente=null;
 const DESTINOS={'p:corte':'Corte','p:reso':'Resonancia','p:fenv':'Envolvente del filtro','p:a2':'Timbre 2','p:a3':'Timbre 3','p:a1':'Timbre 1','p:lvel':'Velocidad del LFO','p:lfiltro':'LFO al filtro','p:canto':'Canto real','p:aa':'Ataque','p:ar':'Final','p:dcant':'Distorsión','p:coro':'Coro','p:emezcla':'Eco','p:etiempo':'Tiempo del eco','p:renvio':'Sala','p:vol':'Volumen de la capa','p:calor':'Calor','m:vola':'Volumen A','m:volb':'Volumen B','m:vol':'Volumen general','m:swing':'Columpio',
  'a:sec':'Tocar / parar secuencia','a:capa':'Cambiar capa A / B','a:teclado':'Solo una capa / las dos','a:arp':'Arpegio','a:hold':'Sostener','a:ant':'Sonido anterior','a:sig':'Sonido siguiente','a:canto':'Canto original','a:congela':'Congelar el canto','a:forma':'Cambiar forma (Tono / Nube / Rebanadas)','p:cini':'Posición en el canto','p:ctam':'Tamaño','p:cdens':'Densidad','p:cdisp':'Dispersión','p:crec':'Recorrido','a:grabar':'Grabar lo que tocas','a:oct+':'Subir una octava','a:oct-':'Bajar una octava'};
-const MINILAB=CANTO?[['p:cini','p:ctam','p:cdens','p:cdisp','p:crec','p:corte','p:dcant','p:renvio','p:reso','p:aa','p:ar','p:canto','p:emezcla','p:etiempo','p:coro','p:vol'],['a:sec','a:forma','a:congela','a:arp','a:hold','a:ant','a:sig','a:canto']]:[['p:corte','p:reso','p:fenv','p:a2','p:a3','p:lvel','p:lfiltro','p:canto','p:aa','p:ar','p:dcant','p:coro','p:emezcla','p:etiempo','p:renvio','p:vol'],['a:sec','a:capa','a:teclado','a:arp','a:hold','a:ant','a:sig','a:canto']];
+const MINILAB=CANTO?[['p:cini','p:ctam','p:cdens','p:cdisp','p:crec','p:corte','p:dcant','p:renvio','p:reso','p:aa','p:ar','p:canto','p:emezcla','p:etiempo','p:coro','p:vol'],['a:sec','a:forma','a:congela','a:arp','a:hold','a:ant','a:sig','a:canto']]:[['p:corte','p:reso','p:fenv','p:a2','p:a3','p:lvel','p:lfiltro','p:canto','p:aa','p:ar','p:dcant','p:coro','p:emezcla','p:etiempo','p:renvio','p:vol'],['a:sec','a:capa','a:teclado','a:arp','a:hold','a:ant','a:sig','a:oct+']];
 // para cualquier controlador: lo mas util primero
 const PERILLAS_PRIORIDAD=CANTO?{4:['p:cini','p:ctam','p:corte','p:renvio'],8:MINILAB[0].slice(0,8),16:MINILAB[0]}:{4:['p:corte','p:reso','p:canto','p:renvio'],8:['p:corte','p:reso','p:aa','p:ar','p:canto','p:dcant','p:emezcla','p:renvio'],16:MINILAB[0]};
-const BOTONES_PRIORIDAD=MINILAB[1].concat(['a:oct+','a:oct-','a:grabar']);  // tocar/parar, capa, una o dos, arpegio, sostener, anterior, siguiente, canto…
+const BOTONES_PRIORIDAD=[...new Set(MINILAB[1].concat(['a:oct+','a:oct-','a:grabar']))];  // tocar/parar, capa, una o dos, arpegio, sostener, anterior, siguiente, canto…
 function guardaMapa(){guardaLS('ave-mapa',MAPA)}
 function nombreFuente(x){return (x.tipo=='cc'?'CC '+x.num:'Nota '+nombreNota(x.num))+' · canal '+(x.ch+1)}
 function accion(id){arranca();const q=S.sec;switch(id){
@@ -720,6 +768,7 @@ async function vuelveOriginal(k){try{const x=await db();x.transaction('c','readw
 function onda(cv,d){const w=cv.width=cv.clientWidth*2,h=cv.height=cv.clientHeight*2,g=cv.getContext('2d');g.clearRect(0,0,w,h);if(!d)return;g.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--oro');const paso=Math.max(1,Math.floor(d.length/w));for(let x=0;x<w;x++){let m=0;for(let j=0;j<paso;j+=4){const v=Math.abs(d[x*paso+j]||0);if(v>m)m=v}g.fillRect(x,h/2-m*h/2,1,Math.max(1,m*h))}}
 function tarjetaLugar(k){const t=el('div','lugar'+(op(C().p[I.lugar],8)==k&&(C().ave==2||C().ave==3)?' sel':''));const c=CANTOS[k];
  t.innerHTML=`<div class="t"><span></span><small></small></div><canvas></canvas><div class="bs"><button class="rec">● Grabar</button><button class="abre">Cargar</button><button class="usa">Usar</button></div>`;
+ if(c){const v=el('button');v.textContent='▶ Escuchar';v.onclick=()=>cantoOriginal(k,v);t.querySelector('.bs').prepend(v)}
  if(k<CANTOS_FAB.length&&c&&!c.fab){const v=el('button');v.textContent='Original';v.title='Volver al canto de fábrica: '+CANTOS_FAB[k].n;v.onclick=()=>vuelveOriginal(k);t.querySelector('.bs').append(v)}
  if(c&&c.fab){t.classList.add('fab')}
  t.querySelector('.t span').textContent=c?c.nombre:'Lugar '+(k+1);t.querySelector('.t small').textContent=c?(c.d.length/c.sr).toFixed(1)+' s':'vacío';
@@ -796,7 +845,7 @@ function ponEnc(k,v){S.mz[k?MI.capab:MI.capaa]=v?1:0;E('setM',k?MI.capab:MI.capa
 function syncTeclado(){if(S.teclado==null)S.teclado='elegida';const v=S.teclado=='dos'?0:(S.edit?1:.5);S.mz[MI.teclado]=v;E('setM',MI.teclado,v)}
 const textoTeclado=()=>S.teclado=='dos'?'Toca A + B':'Toca solo '+(S.edit?'B':'A');
 function pintaCapas(){$$('.capa').forEach(b=>{const k=+b.dataset.capa,c=S.capas[k],a=AVES[c.ave];b.setAttribute('aria-pressed',k==S.edit);b.classList.toggle('apagada',!enc(k));b.classList.toggle('teclado',S.teclado!='dos'&&k==S.edit||S.teclado=='dos');
- b.innerHTML=`<span class="ico" style="background:${a.suelo}">${aveSVG(c.ave)}</span><span><span class="letra">${k?'B':'A'}</span> <b>${a.n}</b><small></small></span>`;b.querySelector('small').textContent=(c.mod?'• ':'')+c.nombre});
+ b.innerHTML=`<span class="ico" style="background:${a.suelo}">${aveSVG(c.ave)}</span><span><span><span class="letra">${k?'B':'A'}</span> <b>${a.n}</b></span><small></small></span>`;b.querySelector('small').textContent=(c.mod?'• ':'')+c.nombre});
  $('#pnombre').textContent=(C().mod?'• ':'')+C().nombre}
 function cambiaAve(a,silencio){const c=C();if(c.ave==a)return;const ks=fabricaDe(a);const n=deFabrica(ks[0]);S.capas[S.edit]=n;E('setAve',S.edit,a);n.p.forEach((v,i)=>E('setP',S.edit,i,v));if(!silencio)say(AVES[a].n+': '+AVES[a].d);tema();persiste();render()}
 function aplica(x){const c={ave:x.ave,p:rellenaP(x.p.slice()),nombre:x.nombre,origen:x.origen};S.capas[S.edit]=c;E('setAve',S.edit,c.ave);c.p.forEach((v,i)=>E('setP',S.edit,i,v));tema();persiste();render()}
@@ -827,7 +876,7 @@ function render(){tema();rail();pintaCapas();document.body.classList.toggle('edi
 let raf=0;function dibujaEscena(){cancelAnimationFrame(raf);const cv=$('#escena canvas');if(!cv)return;const g=cv.getContext('2d');const loop=()=>{if(!cv.isConnected)return;if(NAT&&listo){try{const s=NAT.estado().split(',').map(Number);if(s.length>=128)scope=Float32Array.from(s.slice(-128))}catch(e){}}
  const w=cv.width=cv.clientWidth*devicePixelRatio,h=cv.height=cv.clientHeight*devicePixelRatio;g.clearRect(0,0,w,h);g.lineWidth=3*devicePixelRatio;g.lineJoin='round';g.strokeStyle=ORO;g.shadowColor=ORO;g.shadowBlur=8;g.beginPath();
  for(let i=0;i<128;i++){const x=i/127*w,y=h/2-(scope[(i)%128]||0)*h*.45;i?g.lineTo(x,y):g.moveTo(x,y)}g.stroke();raf=requestAnimationFrame(loop)};loop()}
-$$('.capa').forEach(b=>b.addEventListener('click',()=>{const k=+b.dataset.capa;if(!enc(k)){ponEnc(k,true);say('Capa '+(k?'B':'A')+' encendida')}if(S.edit==k){hojaSonidos();return}S.edit=k;syncTeclado();persiste();render();if(S.teclado!='dos')say('El teclado toca la capa '+(k?'B':'A')+': '+AVES[S.capas[k].ave].n,2200)}));
+$$('.capa').forEach(b=>b.addEventListener('click',()=>{const k=+b.dataset.capa;if(!enc(k)){ponEnc(k,true);say('Capa '+(k?'B':'A')+' encendida')}if(S.edit==k){hojaSonidos();return}S.edit=k;if(S.sec){S.sec.edit=k;S.sec.sel=-1}syncTeclado();persiste();render();if(S.teclado!='dos')say('El teclado toca la capa '+(k?'B':'A')+': '+AVES[S.capas[k].ave].n,2200)}));
 $$('#preset .ar').forEach(b=>b.onclick=()=>siguiente(+b.dataset.p));$('#pnombre').onclick=hojaSonidos;$('#bguardar').onclick=hojaGuardar;
 // grabar lo que tocas
 let rec=null,recT=0;$('#bgraba').onclick=async()=>{await arranca();const b=$('#bgraba');

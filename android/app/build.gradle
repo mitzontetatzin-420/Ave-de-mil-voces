@@ -1,15 +1,18 @@
 plugins { id "com.android.application" }
 android {
   namespace "mx.naturalwaves.avedemilvoces"
-  compileSdk 35
+  compileSdk 36
   ndkVersion System.getenv("NDK_V") ?: "27.2.12479018"
   defaultConfig {
     applicationId "mx.naturalwaves.avedemilvoces"
-    minSdk 26; targetSdk 35; versionCode 1; versionName "1.0"
+    minSdk 26; targetSdk 36
+    // cada compilacion en GitHub sube el numero de version (Play exige que siempre crezca)
+    versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()); versionName "1.0"
     externalNativeBuild { cmake { arguments "-DANDROID_STL=c++_static", "-DCMAKE_BUILD_TYPE=Release"; abiFilters "arm64-v8a", "armeabi-v7a", "x86_64" } }
   }
-  // Firma para instalar a mano. Para Google Play se hace otra.
-  signingConfigs { prueba { storeFile file("../prueba.keystore"); storePassword "naturalwaves"; keyAlias "nw"; keyPassword "naturalwaves" } }
+  // Firma: en GitHub llega la llave de subida desde los secretos FIRMA y FIRMA_CLAVE (nunca va en el codigo).
+  // Sin esos secretos se usa una llave temporal que sirve para probar pero no para Play Store.
+  signingConfigs { prueba { storeFile file("../prueba.keystore"); storePassword(System.getenv("FIRMA_CLAVE") ?: "temporal"); keyAlias(System.getenv("FIRMA_ALIAS") ?: "nw"); keyPassword(System.getenv("FIRMA_CLAVE") ?: "temporal") } }
   buildTypes { release { minifyEnabled false; signingConfig signingConfigs.prueba } }
   // Dos instrumentos de la misma familia, cada uno se instala por separado
   flavorDimensions "app"

@@ -10,27 +10,27 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: 8.10.2 }
+        with: { gradle-version: 8.13 }
       - name: Construir
-        env: { FIRMA: '${{ secrets.FIRMA }}' }
+        env: { FIRMA: '${{ secrets.FIRMA }}', FIRMA_CLAVE: '${{ secrets.FIRMA_CLAVE }}', FIRMA_ALIAS: '${{ secrets.FIRMA_ALIAS }}' }
         run: |
-          if [ -n "$FIRMA" ]; then echo "$FIRMA" | base64 -d > android/prueba.keystore; echo "Firma fija"; else keytool -genkeypair -keystore android/prueba.keystore -storetype JKS -alias nw -keyalg RSA -keysize 2048 -validity 10000 -storepass naturalwaves -keypass naturalwaves -dname "CN=Natural Waves, C=MX"; fi
+          if [ -n "$FIRMA" ] && [ -n "$FIRMA_CLAVE" ]; then echo "$FIRMA" | base64 -d > android/prueba.keystore; echo "Firma: llave de subida fija"; else echo "AVISO: sin secretos FIRMA/FIRMA_CLAVE, llave temporal (no sirve para Play Store)"; keytool -genkeypair -keystore android/prueba.keystore -storetype JKS -alias nw -keyalg RSA -keysize 2048 -validity 10000 -storepass temporal -keypass temporal -dname "CN=Natural Waves, C=MX"; fi
           export NDK_V=$(ls $ANDROID_HOME/ndk | grep '^27' | tail -1); echo "NDK $NDK_V"
-          cd android && gradle --no-daemon assembleRelease 2>&1 | tee /tmp/b.log | tail -120; test ${PIPESTATUS[0]} = 0
-          mkdir -p /tmp/sal && cp app/build/outputs/apk/aves/release/app-aves-release.apk "/tmp/sal/Ave-de-mil-voces.apk" && cp app/build/outputs/apk/canto/release/app-canto-release.apk "/tmp/sal/Ave-Canto.apk"
-          BT=$(ls -d $ANDROID_HOME/build-tools/* | tail -1); for a in /tmp/sal/*.apk; do $BT/apksigner verify $a && $BT/aapt2 dump badging $a | head -3; done; ls -la /tmp/sal
+          cd android && gradle --no-daemon assembleAvesRelease bundleAvesRelease 2>&1 | tee /tmp/b.log | tail -120; test ${PIPESTATUS[0]} = 0
+          mkdir -p /tmp/sal && cp app/build/outputs/apk/aves/release/app-aves-release.apk "/tmp/sal/Ave-de-mil-voces.apk" && cp app/build/outputs/bundle/avesRelease/app-aves-release.aab "/tmp/sal/Ave-de-mil-voces.aab"
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | tail -1); for a in /tmp/sal/*.apk; do $BT/apksigner verify --print-certs $a | head -3 && $BT/aapt2 dump badging $a | head -3; done; $BT/zipalign -c -P 16 4 /tmp/sal/Ave-de-mil-voces.apk && echo "16 KB: zip alineado"; mkdir -p /tmp/so && unzip -qo /tmp/sal/Ave-de-mil-voces.apk "lib/*" -d /tmp/so; for f in /tmp/so/lib/*/*.so; do echo "$f $(readelf -lW $f | grep LOAD | awk '{print $NF}' | sort -u | tr '\n' ' ')"; done; ls -la /tmp/sal
       - uses: actions/upload-artifact@v4
         with: { name: Ave-de-mil-voces-APK, path: /tmp/sal/Ave-de-mil-voces.apk }
       - uses: actions/upload-artifact@v4
-        with: { name: Ave-Canto-APK, path: /tmp/sal/Ave-Canto.apk }
+        with: { name: Ave-de-mil-voces-AAB, path: /tmp/sal/Ave-de-mil-voces.aab }
       - name: KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         continue-on-error: true
-        with: { api-level: 34, target: default, arch: x86_64, profile: pixel_6, disable-animations: true, script: bash android/prueba-emulador.sh /tmp/sal/Ave-de-mil-voces.apk mx.naturalwaves.avedemilvoces aves && bash android/prueba-emulador.sh /tmp/sal/Ave-Canto.apk mx.naturalwaves.avecanto canto }
+        with: { api-level: 34, target: default, arch: x86_64, profile: pixel_6, disable-animations: true, script: bash android/prueba-emulador.sh /tmp/sal/Ave-de-mil-voces.apk mx.naturalwaves.avedemilvoces aves }
       - name: Guardar APK y capturas en la rama salida
         if: always()
         run: |
-          mkdir -p /tmp/sal && cp -r /tmp/fotos/* /tmp/sal/ 2>/dev/null || true; for d in /tmp/sal/aves /tmp/sal/canto; do echo "== $d"; cat $d/*.txt 2>/dev/null | tail -40; done || true
+          mkdir -p /tmp/sal && cp -r /tmp/fotos/* /tmp/sal/ 2>/dev/null || true; for d in /tmp/sal/aves; do echo "== $d"; cat $d/*.txt 2>/dev/null | tail -40; done || true
           cd /tmp/sal && git init -q -b salida && git add -A && git -c user.name=ci -c user.email=ci@local commit -qm "APK y capturas [skip ci]" && git push -qf https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} salida

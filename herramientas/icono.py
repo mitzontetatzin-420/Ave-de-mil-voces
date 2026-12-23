@@ -62,5 +62,5 @@ for nombre, k in [('mdpi', 1), ('hdpi', 1.5), ('xhdpi', 2), ('xxhdpi', 3), ('xxx
     # icono clasico (Android 7 y antes): circulo con todo junto
     m = int(48 * k); todo = b.copy(); todo.alpha_composite(f); todo = todo.crop((int(S * .14), int(S * .14), int(S * .86), int(S * .86))).resize((m, m), Image.LANCZOS)
     mask = Image.new('L', (m, m), 0); ImageDraw.Draw(mask).ellipse([0, 0, m - 1, m - 1], fill=255); todo.putalpha(mask); todo.save(d + '/icono.png')
-vista = b.copy(); vista.alpha_composite(f); vista.save('/tmp/icono-' + ('canto' if CANTO else 'aves') + '.png')
+vista = b.copy(); vista.alpha_composite(f); (None if CANTO else vista.convert('RGB').resize((512, 512), Image.LANCZOS).save('tienda/icono-512.png')); vista.save('/tmp/icono-' + ('canto' if CANTO else 'aves') + '.png')
 print('ok')

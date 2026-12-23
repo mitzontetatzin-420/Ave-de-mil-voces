@@ -14,5 +14,6 @@ target_include_directories(motor PRIVATE ${R} ${link_SOURCE_DIR}/include ${link_
 set_source_files_properties(${R}/motor/ave.cpp PROPERTIES COMPILE_OPTIONS "-O3;-ffast-math;-fno-finite-math-only")
 target_compile_options(motor PRIVATE -O3 -fvisibility=hidden -fno-math-errno -fno-trapping-math -ffp-contract=fast)
 target_compile_definitions(motor PRIVATE LINK_PLATFORM_UNIX=1 LINK_PLATFORM_LINUX=1)
-target_link_options(motor PRIVATE -Wl,-z,max-page-size=16384)
+# paginas de 16 KB: lo exige Google Play para Android 15 en adelante
+target_link_options(motor PRIVATE -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384)
 target_link_libraries(motor oboe android log)

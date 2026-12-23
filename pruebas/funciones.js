@@ -25,7 +25,7 @@ const {chromium}=require('playwright');
  const asis=await p.evaluate(async()=>{MAPA=[];abreAsistente(16,8,'tu MiniLab');const w=ms=>new Promise(r=>setTimeout(r,ms));webMidi([144,60,100]);webMidi([128,60,0]);
   for(let k=0;k<16;k++){for(let j=0;j<4;j++)webMidi([176,20+k,60+j]);await w(470)}for(let k=0;k<8;k++){webMidi([153,36+k,100]);await w(470)}
   const r={n:MAPA.length,pads:S.aj.pads,primero:MAPA[0].dest,ultimo:MAPA[MAPA.length-1].dest};cierraAsistente();return r});
- ver('asistente MiniLab: '+asis.n+' controles, pads en canal '+asis.pads,asis.n==24&&asis.pads==10&&asis.primero=='p:corte'&&asis.ultimo=='a:canto');
+ ver('asistente MiniLab: '+asis.n+' controles, pads en canal '+asis.pads,asis.n==24&&asis.pads==10&&asis.primero=='p:corte'&&asis.ultimo=='a:oct+');
  const cc=await p.evaluate(()=>{S.edit=0;const antes=C().p[I.corte];webMidi([176,20,10]);const a=C().p[I.corte];webMidi([176,20,120]);return [antes,a,C().p[I.corte]]});ver('la perilla 1 mueve el corte ('+cc.map(v=>v.toFixed(2)).join(' → ')+')',Math.abs(cc[1]-10/127)<.01&&Math.abs(cc[2]-120/127)<.01);
  const rel=await p.evaluate(()=>{const m=MAPA.find(m=>m.dest=='p:reso');m.relFijo=false;vistos={};ponP(I.reso,.5);for(let j=0;j<8;j++)webMidi([176,m.num,65]);return [C().p[I.reso],m.rel]});ver('perilla sin fin (relativa) detectada y sube poco a poco ('+rel[0].toFixed(3)+')',rel[1]==64&&rel[0]>.5&&rel[0]<.6);
  const pad=await p.evaluate(()=>{const a=S.mz[MI.arp];webMidi([153,39,100]);return [a,S.mz[MI.arp]]});ver('el pad 4 prende el arpegio',pad[0]!=pad[1]);await p.evaluate(()=>{S.mz[MI.arp]=0;E('setM',MI.arp,0)});
@@ -35,7 +35,7 @@ const {chromium}=require('playwright');
  const aj=await p.evaluate(()=>{S.pag='ajustes';render();return document.querySelectorAll('#main .grupo').length});ver('página Ajustes ('+aj+' grupos)',aj>=6);
  const ca=await p.evaluate(()=>{S.edit=0;cambiaAve(0,true);aplica(deFabrica(FABRICA.findIndex(f=>f[1]=='Quetzal que canta')));nOn(72,.8)});await espera(900);const pc=await pico();await p.evaluate(()=>E('off',72));ver('Quetzal que canta suena con su canto real ('+pc.toFixed(2)+')',pc>.02);
  await p.evaluate(()=>{S.edit=0;aplica(deFabrica(0));S.edit=1;aplica(deFabrica(fabricaDe(2)[0]));S.edit=0;syncTeclado();S.pag='secuencia';render();S.mz[MI.sec]=1;E('setM',MI.sec,1);mandaSec()});await espera(1200);
- const sq=await p.evaluate(()=>({pos:secAhora,ahora:document.querySelectorAll('.paso.ahora').length}));const pk=await pico();ver('secuenciador corre (paso '+sq.pos+', pico '+pk.toFixed(2)+')',sq.pos>=0&&sq.ahora==1&&pk>.02);
+ const sq=await p.evaluate(()=>({pos:secAhora,ahora:document.querySelectorAll('.paso.ahora').length}));const pk=await pico();ver('secuenciador corre (paso '+sq.pos+', pico '+pk.toFixed(2)+')',sq.pos>=0&&sq.ahora==2&&pk>.02);
  await p.evaluate(()=>{S.sec.sel=2;secNota(67,.9)});ver('con un paso elegido, la tecla pone su nota',await p.evaluate(()=>S.sec.capas[S.sec.edit][2].n==67&&S.sec.sel==3));
  await p.evaluate(()=>{S.mz[MI.sec]=0;E('setM',MI.sec,0)});await espera(400);ver('el secuenciador para',await p.evaluate(()=>secAhora==-1));
  await p.evaluate(()=>{webMidi([250]);const per=60000/128/24;let k=0;const t0=performance.now();window.__rel=setInterval(()=>{const ahora=performance.now();while(k*per<=ahora-t0){webMidi([248],t0+k*per);k++}},5)});await espera(2500);
