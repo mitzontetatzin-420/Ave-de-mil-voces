@@ -147,7 +147,7 @@ struct Voz {
   float f1 = 0, f2 = 0, fs = 0, pm = 0, pm2 = 0, pc2 = 0, fb = 0, fb2 = 0, desv2 = 0;  // fases
   float z[4] = {0, 0, 0, 0}, ic1 = 0, ic2 = 0;  // filtro
   Pajaro aves[4];
-  float pos = 0;                                          // muestra
+  float pos = 0, cpos = -1;                               // muestra y canto real
   struct Grano { bool v = false; float p = 0, paso = 1, t = 0, dur = 1; } granos[10]; float sigGrano = 0;
   float hold = 0, cont = 0;
 };
@@ -176,7 +176,9 @@ const float DEF[NP] = {
 } // namespace
 
 struct Motor {
-  float sr, dt; Azar r; Capa c[CAPAS]; float mz[NM] = {0, .5f, .8f, .8f, .5f, .6f, .85f, 0, 0, 0, .5f, 0, .5f, 0, 0, 0, 1, 0};
+  float sr, dt; Azar r; Capa c[CAPAS]; float mz[NM] = {0, .5f, .8f, .8f, .5f, .6f, .85f, 0, 0, 0, .5f, 0, .5f, 0, 0, 0, 1, 0, 25.f / 51.f, .5f, 2.f / 3.f};
+  // afinacion global en semitonos: La de 415 a 466 Hz y transporte de -12 a +12
+  float global() const { return 12.f * std::log2((415.f + 51.f * mz[MAFIN]) / 440.f) + (float)(std::lround(mz[MTRANSP] * 24) - 12); }
   // secuenciador
   struct Paso { int nota = -1; float fz = .8f, largo = .5f, prob = 1; } sec[CAPAS][PASOS]; bool secAntes = false; double secInicio = 0; long secUlt = -1; int secPos = -1, secSuena[CAPAS] = {-1, -1}; double secFin[CAPAS] = {0, 0}; int extEdad = 1000;
   // arpegiador
@@ -217,7 +219,7 @@ void iniciaVoz(Motor& m, Capa& c, Voz& v, int nota, float fz, float gan, bool le
   const bool reusar = legato && v.activa && v.gate;
   v.activa = true; v.gate = true; v.nota = nota; v.fuerza = fz; v.gan = gan; v.edad = 0;
   const int oct = (int)std::lround(c.p[OCTAVA] * 4) - 2;
-  v.meta = nota + oct * 12 + (c.p[FINO] - .5f);
+  v.meta = nota + oct * 12 + (c.p[FINO] - .5f) + m.global();
   if (!reusar && (c.p[GLIDE] < .01f || !v.activa)) v.tono = v.meta;
   if (c.p[GLIDE] < .01f && !reusar) v.tono = v.meta;
   const float sr = m.sr;
@@ -229,7 +231,7 @@ void iniciaVoz(Motor& m, Capa& c, Voz& v, int nota, float fz, float gan, bool le
     if (v.amp.v < .001f) { v.z[0] = v.z[1] = v.z[2] = v.z[3] = v.ic1 = v.ic2 = 0; }
     for (int j = 0; j < 4; j++) { auto& a = v.aves[j]; a.t = 0; a.sonando = false; a.hueco = j ? v.r.f() * .25f : 0; a.cuenta = 0; a.paso = 0; a.desv = j ? v.r.b() * .12f : 0; }
     // muestra: arranca en el inicio elegido
-    v.pos = -1; for (auto& g : v.granos) g.v = false; v.sigGrano = 0;
+    v.pos = -1; v.cpos = -1; for (auto& g : v.granos) g.v = false; v.sigGrano = 0;
   }
   v.pan = (c.orden++ % 2 ? 1.f : -1.f) * c.p[ANCHO] * (.5f + .5f * v.r.f());
 }
@@ -356,6 +358,12 @@ void procesaCapa(Motor& m, int k, int n) {
     // envolventes (por bloque para la modulacion; por muestra para el volumen)
     float envF = v.fil.v; for (int i = 0; i < n; i++) envF = v.fil.paso();
     fuente(m, c, v, std::min(f, m.sr * .45f), lfT + vxT, envF, s, n);
+    // canto real del ave (lugar 1 Quetzal, 2 Colibri, 3 Clarin, 4 Tecolote) mezclado antes del filtro y la distorsion
+    if (p[CANTO] > .002f) { auto mm = std::atomic_load(&m.mu[std::min(MUESTRAS - 1, c.ave)]);
+      if (mm && mm->d.size() > 256) { const auto& d = mm->d; const float N = (float)d.size(), ini = p[CINI] * (N - 2), mix = p[CANTO];
+        const float paso = p[CFIJO] > .5f ? 1.f : std::min(8.f, f / 261.63f); const bool lazo = p[CLAZO] > .5f; if (v.cpos < 0) v.cpos = ini;
+        for (int i = 0; i < n; i++) { float x = 0; if (v.cpos < N - 1) { const int i0 = (int)v.cpos; const float t = v.cpos - i0; x = d[i0] + (d[i0 + 1] - d[i0]) * t; }
+          v.cpos += paso; if (v.cpos >= N - 1) v.cpos = lazo ? ini : N; s[i] = s[i] * (1 - mix) + x * mix * 2.2f; } } }
     // filtro
     const float corte = 20 * std::pow(1000.f, p[CORTE]);
     float oct = (p[FENV] - .5f) * 12 * envF + (v.tono - 60) / 12 * p[FTECLA] + lfF + vyO + (p[VEL] * (v.fuerza - .7f) * 2);
@@ -461,6 +469,7 @@ static void calla(Motor* m, int nota) {
 // ---------- arpegiador ----------
 static bool arpOn(Motor* m) { return m->mz[MARP] > .5f; }
 void notaOn(Motor* m, int nota, float fz) {
+  { const int cv = (int)std::lround(m->mz[MCURVA] * 3); fz = lim(fz, 0.f, 1.f); fz = cv == 0 ? .8f : cv == 1 ? std::pow(fz, .55f) : cv == 3 ? std::pow(fz, 1.7f) : fz; }  // fija, suave, normal, dura
   if (!arpOn(m)) { suena(m, nota, fz); return; }
   if (m->mz[MARPHOLD] > .5f && m->apretadas == 0) m->arpN = 0;  // sostener: un acorde nuevo reemplaza al anterior
   m->apretadas++;

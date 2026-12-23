@@ -7,7 +7,7 @@ namespace ave {
 
 constexpr int AVES = 5;        // Quetzal, Colibri, Clarin, Tecolote, Guacamaya
 constexpr int CAPAS = 2;       // A y B, como en Nahual
-constexpr int NP = 48;         // parametros de una capa, todos de 0 a 1
+constexpr int NP = 52;         // parametros de una capa, todos de 0 a 1
 constexpr int VOCES = 8;       // por capa
 constexpr int BLOQUE = 128;    // muestras maximas por llamada a procesa()
 constexpr int MUESTRAS = 8;    // lugares para cantos grabados o cargados
@@ -23,12 +23,13 @@ enum P {
   LFORMA, LVEL, LTONO, LFILTRO, LTIMBRE,
   MODO, GLIDE, ANCHO, PANEO,
   DTIPO, DCANT, CORO, ETIEMPO, ERETRO, EMEZCLA, EBRILLO, RENVIO,
-  VEL, BEND, OCTAVA, ETIMBRE, FINO, FUENTE, LUGAR, LIBRE, RESERVA
+  VEL, BEND, OCTAVA, ETIMBRE, FINO, FUENTE, LUGAR, LIBRE, RESERVA,
+  CANTO, CFIJO, CLAZO, CINI   // canto real de cada ave mezclado con su sonido: cuanto, tono fijo, en lazo, desde donde
 };
 
 // Mezcla de las dos capas y sala compartida
 enum M { MMODO, MPUNTO, MVOLA, MVOLB, MSALA, MBRILLO, MVOL, MCAPAB,
-         MARP, MARPMODO, MARPVEL, MARPOCT, MARPGATE, MARPHOLD, MSEC, MSWING, MCAPAA, MTECLADO, NM };  // MTECLADO: 0 las dos (segun MMODO), .5 solo A, 1 solo B  // arpegiador: encendido, sube/baja/ambos/azar, ritmo, octavas, largo, sostener
+         MARP, MARPMODO, MARPVEL, MARPOCT, MARPGATE, MARPHOLD, MSEC, MSWING, MCAPAA, MTECLADO, MAFIN, MTRANSP, MCURVA, NM };  // MTECLADO: 0 las dos (segun MMODO), .5 solo A, 1 solo B  // arpegiador: encendido, sube/baja/ambos/azar, ritmo, octavas, largo, sostener
 
 struct Motor;
 Motor* crea(float sr, uint32_t semilla);

@@ -43,15 +43,16 @@ static bool relojVivo(int64_t ahora) { const int64_t u = rm.ult.load(); return u
 struct Motor : oboe::AudioStreamDataCallback, oboe::AudioStreamErrorCallback {
   ave::Motor* m; ableton::Link link{120}; ableton::link::HostTimeFilter<ableton::Link::Clock> reloj; std::shared_ptr<oboe::AudioStream> st; std::mutex mx; bool quiero = false;
   double muestras = 0, lat = .02; int cuenta = 0, resto = 0; float L[ave::BLOQUE], R[ave::BLOQUE], restoL[128], restoR[128]; float bpmPropio = 120;
-  std::atomic<bool> graba{false}; std::atomic<float> carga{0}; std::atomic<bool> perdio{false}; std::thread escribe; std::atomic<bool> cierra{false}; std::atomic<long> cuadros{0};
+  int rafagas = 2; std::atomic<bool> graba{false}; std::atomic<float> carga{0}; std::atomic<bool> perdio{false}; std::thread escribe; std::atomic<bool> cierra{false}; std::atomic<long> cuadros{0};
   Motor() { m = ave::crea((float)SR, (uint32_t)(std::chrono::steady_clock::now().time_since_epoch().count() & 0xffffff)); }
   bool abre() {
     oboe::AudioStreamBuilder b; b.setDirection(oboe::Direction::Output)->setPerformanceMode(oboe::PerformanceMode::LowLatency)->setSharingMode(oboe::SharingMode::Exclusive)->setFormat(oboe::AudioFormat::Float)
       ->setChannelCount(2)->setSampleRate((int)SR)->setSampleRateConversionQuality(oboe::SampleRateConversionQuality::Medium)->setUsage(oboe::Usage::Media)->setContentType(oboe::ContentType::Music)->setDataCallback(this)->setErrorCallback(this);
     if (b.openStream(st) != oboe::Result::OK) { LOGI("no abrio el audio"); return false; }
-    st->setBufferSizeInFrames(st->getFramesPerBurst() * 2); reloj.reset(); muestras = 0; const auto r = st->requestStart();
+    st->setBufferSizeInFrames(st->getFramesPerBurst() * rafagas); reloj.reset(); muestras = 0; const auto r = st->requestStart();
     LOGI("audio %s, rafaga %d, sr %d", oboe::convertToText(r), st->getFramesPerBurst(), st->getSampleRate()); return r == oboe::Result::OK; }
   bool arranca() { std::lock_guard<std::mutex> g(mx); quiero = true; if (st && st->getState() != oboe::StreamState::Closed && st->getState() != oboe::StreamState::Disconnected) return true; return abre(); }
+  void latencia(int r) { std::lock_guard<std::mutex> g(mx); rafagas = std::clamp(r, 1, 8); if (st) st->setBufferSizeInFrames(st->getFramesPerBurst() * rafagas); }
   void para() { std::lock_guard<std::mutex> g(mx); quiero = false; if (st) { st->stop(); st->close(); st.reset(); } ave::todasOff(m); }
   void onErrorAfterClose(oboe::AudioStream*, oboe::Result) override { std::lock_guard<std::mutex> g(mx); if (quiero) { st.reset(); abre(); } }
   void orden(const Cmd& c) { const float* a = c.a; const int i = (int)a[0];
@@ -95,8 +96,10 @@ J(void, envia)(JNIEnv* e, jclass, jstring s) { const std::string t = S_(e, s); c
   while (*p) { char* q; Cmd c{(int)strtol(p, &q, 10), {0, 0, 0, 0, 0, 0}}; if (q == p) break; p = q; for (int i = 0; i < 6 && *p == ','; i++) { c.a[i] = strtof(p + 1, &q); p = q; }
     for (int k = 0; k < 200 && !manda(c); k++) std::this_thread::sleep_for(std::chrono::milliseconds(1)); if (*p == ';') p++; else break; } }
 // MIDI de fuera: llega directo al motor, sin pasar por la pantalla
-static std::mutex mm; static bool pedal = false, espera[128];
-J(void, midi)(JNIEnv*, jclass, jint s, jint a, jint b) { std::lock_guard<std::mutex> g(mm); const int t = s & 0xf0, n = a & 127;
+static std::mutex mm; static bool pedal = false, espera[128]; static std::atomic<int> canalIn{0}, canalPads{0};  // 0 = todos / ninguno
+J(void, midi)(JNIEnv*, jclass, jint s, jint a, jint b) { std::lock_guard<std::mutex> g(mm); const int t = s & 0xf0, n = a & 127, ch = s & 15;
+  if (canalPads > 0 && ch == canalPads - 1) return;   // los pads son botones: la pantalla decide que hacen
+  if (canalIn > 0 && ch != canalIn - 1) return;
   if (t == 0x90 && b > 0) { espera[n] = false; manda({on_, {(float)n, b / 127.f}}); }
   else if (t == 0x80 || t == 0x90) { if (pedal) espera[n] = true; else manda({off_, {(float)n}}); }
   else if (t == 0xe0) manda({bend_, {std::clamp(((b << 7 | a) - 8192) / 8191.f, -1.f, 1.f)}});
@@ -109,6 +112,8 @@ J(void, reloj)(JNIEnv*, jclass, jint tipo, jlong ns) { std::lock_guard<std::mute
   if (ns <= 0) ns = ahoraNs(); rm.t[rm.w] = ns; rm.w = (rm.w + 1) % 48; rm.n = std::min(48, rm.n + 1);
   if (rm.n >= 12) { const int64_t prim = rm.t[(rm.w - rm.n + 48) % 48]; const double d = (ns - prim) / 1e9; if (d > 0) { const float b = (float)((rm.n - 1) / 24.0 / d * 60); if (b > 20 && b < 320) rm.bpm = b; } }
   rm.tics++; rm.ult = ns; }
+J(void, ajustesMidi)(JNIEnv*, jclass, jint canal, jint pads) { canalIn = canal; canalPads = pads; }
+J(void, latencia)(JNIEnv*, jclass, jint r) { M().latencia(r); }
 J(jstring, estado)(JNIEnv* e, jclass) { return e->NewStringUTF(M().estado().c_str()); }
 J(void, link)(JNIEnv*, jclass, jboolean b) { if (b) { auto s = M().link.captureAppSessionState(); s.setTempo(M().bpmPropio, M().link.clock().micros()); M().link.commitAppSessionState(s); } M().link.enable(b);
   if (!b) ave::compas(M().m, -1); LOGI("link %d", (int)b); }

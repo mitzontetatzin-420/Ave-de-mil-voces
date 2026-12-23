@@ -1,7 +1,7 @@
 // Toca cada sonido de fabrica con el motor web, revisa que no truene y ajusta su volumen a un nivel parejo
 const fs=require('fs');eval(fs.readFileSync(__dirname+'/../sonidos.js','utf8').replace('const FABRICA','global.FABRICA').replace('const o=','global.o='));
-const NOMBRES='vol a1 a2 a3 a4 a5 a6 ruido ftipo corte reso calor fenv ftecla fa fd fs fr aa ad as ar lforma lvel ltono lfiltro ltimbre modo glide ancho paneo dtipo dcant coro etiempo eretro emezcla ebrillo renvio vel bend octava etimbre fino fuente lugar libre reserva'.split(' ');
-const DEF=[.8,.2,.2,.3,.5,0,.5,0,0,.6,.2,.2,.6,.5,.02,.35,.6,.35,.02,.4,.8,.4,0,.4,0,0,0,0,0,.3,.5,0,0,0,.45,.3,0,.6,.15,.6,.17,.5,0,.5,0,0,0,0];
+const APP=fs.readFileSync(__dirname+'/../app.src.html','utf8');const NOMBRES=eval(APP.match(/const NOMBRES=('[^']*'\.split\(' '\))/)[1]);
+const DEF=eval(APP.match(/const DEF=(\[[^\]]*\])/)[1]);  // se leen de la pantalla para que nunca se desfasen
 const m=new WebAssembly.Module(fs.readFileSync(__dirname+'/../motor.wasm'));
 function motor(){const im={};for(const i of WebAssembly.Module.imports(m))(im[i.module]??={})[i.name]=()=>0;const x=new WebAssembly.Instance(m,im).exports;x._initialize&&x._initialize();x.init(48000,7);return x}
 const ajusta=process.argv.includes('--ajusta'); const res=[]; let malos=0;

@@ -103,4 +103,10 @@ const FABRICA=[
 [3,'Colibrí en polvo',{fuente:1,lugar:o(1,8),a1:.4,a2:.2,a3:.9,a4:.8,a5:.5,a6:.2,dtipo:o(3,4),dcant:.3,corte:.9,aa:.1,as:1,ar:.5,renvio:.45,ancho:1}],
 [3,'Clarín hecho nube',{fuente:1,lugar:o(2,8),a1:.3,a2:.7,a3:.6,a4:.6,a5:.15,a6:.5,corte:.75,aa:.6,as:1,ar:.8,coro:.3,renvio:.7}],
 [3,'Quetzal en granos',{fuente:1,lugar:o(0,8),a1:.35,a2:.5,a3:.6,a4:.5,a5:.1,corte:.85,aa:.4,as:1,ar:.7,renvio:.6,emezcla:.25,etiempo:.6,eretro:.4}],
+[0,'Quetzal que canta',{canto:.85,cfijo:1,clazo:1,corte:.9,reso:.15,aa:.01,ar:.5,renvio:.35}],
+[1,'Colibrí que canta',{canto:.85,cfijo:1,clazo:1,corte:.95,aa:.01,ar:.45,renvio:.3}],
+[2,'Clarín que canta',{fuente:0,canto:.9,cfijo:1,clazo:1,corte:.95,aa:.01,ar:.55,renvio:.4}],
+[3,'Tecolote que canta',{canto:.9,cfijo:1,clazo:1,corte:.85,aa:.01,ar:.6,renvio:.5}],
+[0,'Quetzal mutante',{canto:.6,cfijo:0,clazo:1,corte:.55,reso:.55,fenv:.8,dtipo:o(2,4),dcant:.45,lvel:.35,lfiltro:.4,aa:.01,ar:.5,renvio:.35}],
+[3,'Tecolote en la caverna',{canto:.7,cfijo:0,clazo:1,corte:.5,reso:.3,dtipo:o(0,4),dcant:.3,emezcla:.45,etiempo:.65,eretro:.6,renvio:.8,aa:.05,ar:.8}],
 ];

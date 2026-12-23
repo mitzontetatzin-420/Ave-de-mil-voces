@@ -64,6 +64,8 @@ public class MainActivity extends Activity {
     @JavascriptInterface public String midiHay() { return aparatos; }
     // Un canto grabado o cargado: llega como numeros de 16 bits en base64
     @JavascriptInterface public void muestra(int lugar, String b64, float sr) { byte[] b = Base64.decode(b64, Base64.DEFAULT); ShortBuffer s = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer(); float[] d = new float[s.remaining()]; for (int i = 0; i < d.length; i++) d[i] = s.get(i) / 32767f; Motor.muestra(lugar, d, sr); }
+    @JavascriptInterface public void ajustesMidi(int canal, int pads) { Motor.ajustesMidi(canal, pads); }
+    @JavascriptInterface public void latencia(int rafagas) { Motor.latencia(rafagas); }
     @JavascriptInterface public String prueba() { return getIntent().hasExtra("prueba") ? "1" : ""; }
   }
 }
