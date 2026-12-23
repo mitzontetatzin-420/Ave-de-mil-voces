@@ -1,0 +1,13 @@
+12-23 05:49:20.624  2307  2307 I AveMilVoces: nace la pantalla, sonando=false
+12-23 05:49:21.618  2307  2307 I AveMilVoces: pagina: Uncaught TypeError: Cannot read properties of null (reading 'style') @1
+12-23 05:49:21.618  2307  2307 I AveMilVoces: pagina: Uncaught TypeError: Cannot read properties of null (reading 'style') @1
+12-23 05:49:25.008  2307  2474 I AveMilVoces: audio OK, rafaga 960, sr 48000
+12-23 05:49:29.465  2307  2307 I AveMilVoces: pagina: PRUEBA voces 2 carga 0.014 pico 0.140 @1060
+12-23 05:49:29.465  2307  2307 I AveMilVoces: pagina: PRUEBA ave 0 voces 1 carga 0.011 pico 0.088 @1060
+12-23 05:49:29.465  2307  2307 I AveMilVoces: pagina: PRUEBA ave 1 voces 1 carga 0.012 pico 0.036 @1060
+12-23 05:49:29.632  2307  2307 I AveMilVoces: pagina: PRUEBA ave 2 voces 1 carga 0.013 pico 0.048 @1060
+12-23 05:49:30.426  2307  2307 I AveMilVoces: pagina: PRUEBA ave 3 voces 1 carga 0.011 pico 0.106 @1060
+12-23 05:49:31.076  2307  2307 I AveMilVoces: pagina: PRUEBA canto cargado pico 0.225 @1060
+12-23 05:49:32.596  2307  2307 I AveMilVoces: pagina: PRUEBA dos capas 8 notas voces 16 carga 0.051 @1060
+12-23 05:49:32.596  2307  2307 I AveMilVoces: pagina: PRUEBA fin @1060
+vivo: 2307
