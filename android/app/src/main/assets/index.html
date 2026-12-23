@@ -649,7 +649,7 @@ const DESTINOS={'p:corte':'Corte','p:reso':'Resonancia','p:fenv':'Envolvente del
 const MINILAB=[['p:corte','p:reso','p:fenv','p:a2','p:a3','p:lvel','p:lfiltro','p:canto','p:aa','p:ar','p:dcant','p:coro','p:emezcla','p:etiempo','p:renvio','p:vol'],['a:sec','a:capa','a:teclado','a:arp','a:hold','a:ant','a:sig','a:canto']];
 // para cualquier controlador: lo mas util primero
 const PERILLAS_PRIORIDAD={4:['p:corte','p:reso','p:canto','p:renvio'],8:['p:corte','p:reso','p:aa','p:ar','p:canto','p:dcant','p:emezcla','p:renvio'],16:MINILAB[0]};
-const BOTONES_PRIORIDAD=['a:sec','a:capa','a:arp','a:hold','a:ant','a:sig','a:teclado','a:canto','a:oct+','a:oct-','a:grabar'];
+const BOTONES_PRIORIDAD=MINILAB[1].concat(['a:oct+','a:oct-','a:grabar']);  // tocar/parar, capa, una o dos, arpegio, sostener, anterior, siguiente, canto…
 function guardaMapa(){guardaLS('ave-mapa',MAPA)}
 function nombreFuente(x){return (x.tipo=='cc'?'CC '+x.num:'Nota '+nombreNota(x.num))+' · canal '+(x.ch+1)}
 function accion(id){arranca();const q=S.sec;switch(id){
