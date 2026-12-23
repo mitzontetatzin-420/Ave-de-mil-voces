@@ -139,9 +139,9 @@ const float BASE[8] = {1.f, 1.f, 1.f, 1.f, .25f, .5f, 1.f, 1.f};
 
 // ---------- muestras ----------
 // Un canto cargado y lo que el motor sabe de el: tono que canta (f0), energia y sus trinos (cortes)
-struct Muestra { std::vector<float> d; int hop = 480; std::vector<float> f0, env; std::vector<int> voz; std::vector<std::pair<int, int>> cortes;
+struct Muestra { std::vector<float> d; int hop = 480; std::vector<float> f0, env; std::vector<int> voz, vozPk; std::vector<std::pair<int, int>> cortes;
   // la perilla Posicion solo recorre los momentos donde el ave si canta (se salta los silencios)
-  float posVoz(float x) const { if (voz.empty()) return x * (d.size() - 1); const int k = std::clamp((int)(x * voz.size()), 0, (int)voz.size() - 1); return (float)voz[k] * hop; }
+  float posVoz(float x) const { if (voz.empty()) return x * (d.size() - 1); const int k = std::clamp((int)(x * voz.size()), 0, (int)voz.size() - 1); return (float)std::max(0, vozPk[k] - 48); }  /* justo en el golpe mas fuerte de ese momento: nunca cae entre dos chasquidos */
   float raiz(float pos) const { if (f0.empty()) return 2000.f; const int k = std::clamp((int)(pos / hop), 0, (int)f0.size() - 1); return f0[k]; } };
 // Escucha el canto una vez al cargarlo: que tono tiene en cada momento y donde empieza y acaba cada trino
 void analiza(Muestra& mu, float sr) {
@@ -163,7 +163,7 @@ void analiza(Muestra& mu, float sr) {
   // donde casi no hay canto, el tono se queda con el ultimo que si sono
   float ult = -1; for (int k = 0; k < F; k++) { if (mu.env[k] > .1f * emax) ult = mu.f0[k]; else if (ult > 0) mu.f0[k] = ult; }
   ult = -1; for (int k = F - 1; k >= 0; k--) { if (mu.env[k] > .1f * emax) ult = mu.f0[k]; else if (ult > 0 && mu.env[k] <= .1f * emax) mu.f0[k] = ult; }
-  mu.voz.clear(); for (int k = 0; k < F; k++) if (mu.env[k] > .25f * emax) mu.voz.push_back(k);
+  mu.voz.clear(); mu.vozPk.clear(); for (int k = 0; k < F; k++) if (mu.env[k] > .25f * emax) { mu.voz.push_back(k); int b = k * H; float bm = 0; for (int i = k * H; i < std::min(N, k * H + W); i++) if (std::fabs(mu.d[i]) > bm) { bm = std::fabs(mu.d[i]); b = i; } mu.vozPk.push_back(b); }
   // trinos: tramos donde la energia sube del umbral, con un poco de aire antes y despues
   std::vector<std::tuple<float, int, int>> tr; const float um = .14f * emax; bool on = false; int ini = 0; float pk = 0;
   for (int k = 0; k <= F; k++) { const float e = k < F ? mu.env[k] : 0;
@@ -211,7 +211,8 @@ const float DEF[NP] = {
 } // namespace
 
 struct Motor {
-  float sr, dt; Azar r; Capa c[CAPAS]; float mz[NM] = {0, .5f, .8f, .8f, .5f, .6f, .85f, 0, 0, 0, .5f, 0, .5f, 0, 0, 0, 1, 0, 25.f / 51.f, .5f, 2.f / 3.f};
+  float sr, dt; Azar r; Capa c[CAPAS]; float mz[NM] = {0, .5f, .8f, .8f, .5f, .6f, .85f, 0, 0, 0, .5f, 0, .5f, 0, 0, 0, 1, 0, 25.f / 51.f, .5f, 2.f / 3.f, 0, 0};
+  int apretada[128] = {};  // a que nota de la escala fue cada tecla (para soltar la misma); 0 = la misma
   // afinacion global en semitonos: La de 415 a 466 Hz y transporte de -12 a +12
   float global() const { return 12.f * std::log2((415.f + 51.f * mz[MAFIN]) / 440.f) + (float)(std::lround(mz[MTRANSP] * 24) - 12); }
   // secuenciador
@@ -378,12 +379,13 @@ void fuente(Motor& m, Capa& c, Voz& v, float f, float timbreMod, float envF, flo
 // Tono: granos cortos y parejos afinados a la nota (el ave canta tu melodia). Nube: granos largos, dispersos, que recorren el canto.
 // Rebanadas: cada tecla dispara un trino del canto, tal cual.
 void cantoVoz(Motor& m, Capa& c, Voz& v, float f, float timbreMod, float* s, int n) {
-  const float* p = c.p; auto mm = std::atomic_load(&m.mu[std::min(MUESTRAS - 1, c.ave)]);
+  const float* p = c.p; const int lug = p[CLUGAR] > .01f ? std::clamp((int)std::lround(p[CLUGAR] * 8) - 1, 0, MUESTRAS - 1) : std::min(MUESTRAS - 1, c.ave);
+  auto mm = std::atomic_load(&m.mu[lug]);
   if (!mm || mm->d.size() < 2048) return;
   const auto& d = mm->d; const float N = (float)d.size(), mix = p[CANTO], dt = m.dt; const int modo = std::min(2, (int)(p[CMODO] * 3));
   float buf[BLOQUE]; std::fill(buf, buf + n, 0.f);
   if (modo == 2) {  // rebanadas
-    const int nc = (int)mm->cortes.size(); if (v.rpos < 0) { v.corte = ((v.nota - 36) % nc + nc) % nc; v.rpos = (float)mm->cortes[v.corte].first; }
+    const int nc = (int)mm->cortes.size(); if (nc == 0) return; if (v.corte >= nc) v.corte = nc - 1; if (v.rpos < 0) { v.corte = ((v.nota - 36) % nc + nc) % nc; v.rpos = (float)mm->cortes[v.corte].first; }
     const auto cz = mm->cortes[v.corte]; const float fin = (float)cz.second, ini = (float)cz.first;
     const float paso = (p[CFIJO] > .5f ? 1.f : e2((p[FINO] - .5f) * 2 / 12.f)) * e2((std::lround(p[OCTAVA] * 4) - 2)) ;  // libre: suena a su tono; afinado: tono original con octava y afinar
     const float largo = .1f + p[CTAM] * .9f, finU = ini + (fin - ini) * largo;
@@ -396,14 +398,14 @@ void cantoVoz(Motor& m, Capa& c, Voz& v, float f, float timbreMod, float* s, int
     float posN = p[CINI] + timbreMod * .35f + v.recorre; posN -= std::floor(posN); const float pos = std::min(N - 4096, mm->posVoz(posN));
     const float f0 = std::max(150.f, mm->raiz(pos)), Lc = k * m.sr / f0;          // largo del ciclo en muestras del canto
     const float fl = p[CFIJO] > .5f ? f * f0 / 261.63f : f;                         // afinado: el canto suena en tu nota; libre: Do4 = su tono
-    const float inc = (fl / k) * dt; const float jit = p[CDISP] * p[CDISP] * .3f;
+    const float inc = std::min(.45f, (fl / k) * dt); const float jit = p[CDISP] * p[CDISP] * .3f;
     if (v.tA < 0) { v.tA = pos; v.tB = pos; }
     for (int i = 0; i < n; i++) {
-      float ph = v.tf, ph2 = ph + .5f; if (ph2 >= 1) ph2 -= 1;
+      if (!(v.tf >= 0 && v.tf < 1)) v.tf = 0; float ph = v.tf, ph2 = ph + .5f; if (ph2 >= 1) ph2 -= 1;
       auto lee = [&](float base, float q) { const float x = base + q * Lc; const int i0 = (int)x; if (i0 < 0 || i0 + 1 >= (int)N) return 0.f; const float t = x - i0; return d[i0] + (d[i0 + 1] - d[i0]) * t; };
       const float wA = tVen[(int)(ph * VEN)], wB = tVen[(int)(ph2 * VEN)];
       buf[i] = (lee(v.tA, ph) * wA + lee(v.tB - .5f * Lc, ph2) * wB) * 1.6f; /* la cabeza B lee el mismo punto del ciclo que la A: las ventanas suman 1 */
-      v.tf += inc; if (v.tf >= 1) { v.tf -= 1; v.tA = lim(pos + v.r.b() * jit * Lc * 4, 0.f, N - Lc - 2); }   // cada cabeza toma la posicion nueva al dar la vuelta
+      v.tf += inc; if (v.tf >= 1) { v.tf -= std::floor(v.tf); v.tA = lim(pos + v.r.b() * jit * Lc * 4, 0.f, N - Lc - 2); }   // cada cabeza toma la posicion nueva al dar la vuelta
       if (ph < .5f && ph2 + inc >= 1) v.tB = lim(pos + v.r.b() * jit * Lc * 4, Lc, N - Lc - 2);
     }
   } else {          // nube: granos
@@ -556,7 +558,13 @@ static void calla(Motor* m, int nota) {
 
 // ---------- arpegiador ----------
 static bool arpOn(Motor* m) { return m->mz[MARP] > .5f; }
+// Escala: cada tecla cae en la nota de la escala mas cercana (hacia abajo), para no desafinar nunca en vivo
+static const int ESC[8][12] = {{0,1,2,3,4,5,6,7,8,9,10,11},{0,2,4,5,7,9,11,-1},{0,2,3,5,7,8,10,-1},{0,2,4,7,9,-1},{0,3,5,7,10,-1},{0,2,3,5,7,9,10,-1},{0,1,3,5,7,8,10,-1},{0,2,3,7,8,-1}};
+int enEscala(const Motor* m, int nota) { const int e = std::clamp((int)std::lround(m->mz[MESCALA] * 7), 0, 7); if (e == 0) return nota;
+  const int t = std::clamp((int)std::lround(m->mz[MTONICA] * 11), 0, 11); const int r = ((nota - t) % 12 + 12) % 12; int mejor = 0;
+  for (int i = 0; i < 12 && ESC[e][i] >= 0; i++) { if (ESC[e][i] <= r) mejor = ESC[e][i]; if (i > 0 && ESC[e][i] == 0) break; } return std::clamp(nota - r + mejor, 0, 127); }
 void notaOn(Motor* m, int nota, float fz) {
+  { const int n0 = std::clamp(nota, 0, 127); const bool reb = m->c[0].p[CANTO] > .5f && std::min(2, (int)(m->c[0].p[CMODO] * 3)) == 2; m->apretada[n0] = reb ? n0 : enEscala(m, n0); nota = m->apretada[n0]; }
   { const int cv = (int)std::lround(m->mz[MCURVA] * 3); fz = lim(fz, 0.f, 1.f); fz = cv == 0 ? .8f : cv == 1 ? std::pow(fz, .55f) : cv == 3 ? std::pow(fz, 1.7f) : fz; }  // fija, suave, normal, dura
   if (!arpOn(m)) { suena(m, nota, fz); return; }
   if (m->mz[MARPHOLD] > .5f && m->apretadas == 0) m->arpN = 0;  // sostener: un acorde nuevo reemplaza al anterior
@@ -566,6 +574,7 @@ void notaOn(Motor* m, int nota, float fz) {
   if (!m->arpCorre) { m->arpCorre = true; m->arpPaso = 0; m->arpDir = 1; m->arpSig = m->pulso; }
 }
 void notaOff(Motor* m, int nota) {
+  { const int n0 = std::clamp(nota, 0, 127); nota = m->apretada[n0] > 0 ? m->apretada[n0] : n0; }
   if (!arpOn(m)) { calla(m, nota); return; }
   m->apretadas = std::max(0, m->apretadas - 1);
   if (m->mz[MARPHOLD] > .5f) return;

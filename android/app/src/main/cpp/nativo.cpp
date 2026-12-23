@@ -112,6 +112,7 @@ J(void, reloj)(JNIEnv*, jclass, jint tipo, jlong ns) { std::lock_guard<std::mute
   if (ns <= 0) ns = ahoraNs(); rm.t[rm.w] = ns; rm.w = (rm.w + 1) % 48; rm.n = std::min(48, rm.n + 1);
   if (rm.n >= 12) { const int64_t prim = rm.t[(rm.w - rm.n + 48) % 48]; const double d = (ns - prim) / 1e9; if (d > 0) { const float b = (float)((rm.n - 1) / 24.0 / d * 60); if (b > 20 && b < 320) rm.bpm = b; } }
   rm.tics++; rm.ult = ns; }
+J(jstring, cortes)(JNIEnv* e, jclass, jint lugar) { float cz[64]; const int n = ave::cortes(M().m, lugar, cz, 32); std::string s; char b[40]; for (int i = 0; i < n; i++) { snprintf(b, 40, "%s%.5f,%.5f", i ? ";" : "", cz[2 * i], cz[2 * i + 1]); s += b; } return e->NewStringUTF(s.c_str()); }
 J(void, ajustesMidi)(JNIEnv*, jclass, jint canal, jint pads) { canalIn = canal; canalPads = pads; }
 J(void, latencia)(JNIEnv*, jclass, jint r) { M().latencia(r); }
 J(jstring, estado)(JNIEnv* e, jclass) { return e->NewStringUTF(M().estado().c_str()); }

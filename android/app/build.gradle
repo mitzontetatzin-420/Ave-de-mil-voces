@@ -11,6 +11,12 @@ android {
   // Firma para instalar a mano. Para Google Play se hace otra.
   signingConfigs { prueba { storeFile file("../prueba.keystore"); storePassword "naturalwaves"; keyAlias "nw"; keyPassword "naturalwaves" } }
   buildTypes { release { minifyEnabled false; signingConfig signingConfigs.prueba } }
+  // Dos instrumentos de la misma familia, cada uno se instala por separado
+  flavorDimensions "app"
+  productFlavors {
+    aves { dimension "app"; applicationId "mx.naturalwaves.avedemilvoces"; manifestPlaceholders = [etiqueta: "Ave de mil voces"] }
+    canto { dimension "app"; applicationId "mx.naturalwaves.avecanto"; manifestPlaceholders = [etiqueta: "Ave Canto"] }
+  }
   externalNativeBuild { cmake { path "src/main/cpp/CMakeLists.txt"; version "3.22.1" } }
   lint { abortOnError false; checkReleaseBuilds false }
 }

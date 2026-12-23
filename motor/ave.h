@@ -25,12 +25,12 @@ enum P {
   DTIPO, DCANT, CORO, ETIEMPO, ERETRO, EMEZCLA, EBRILLO, RENVIO,
   VEL, BEND, OCTAVA, ETIMBRE, FINO, FUENTE, LUGAR, LIBRE, RESERVA,
   CANTO, CFIJO, CLAZO, CINI,  // canto del ave: cuanto canto contra osciladores, afinado/libre, repetir rebanada, posicion
-  CMODO, CTAM, CDENS, CDISP, CREC, CRES2  // forma (tono, nube, rebanadas), tamano del grano, densidad, dispersion, recorrido
+  CMODO, CTAM, CDENS, CDISP, CREC, CLUGAR  // forma (tono, nube, rebanadas), tamano del grano, densidad, dispersion, recorrido, que grabacion (0 = la del ave, k/8 = lugar k)
 };
 
 // Mezcla de las dos capas y sala compartida
 enum M { MMODO, MPUNTO, MVOLA, MVOLB, MSALA, MBRILLO, MVOL, MCAPAB,
-         MARP, MARPMODO, MARPVEL, MARPOCT, MARPGATE, MARPHOLD, MSEC, MSWING, MCAPAA, MTECLADO, MAFIN, MTRANSP, MCURVA, NM };  // MTECLADO: 0 las dos (segun MMODO), .5 solo A, 1 solo B  // arpegiador: encendido, sube/baja/ambos/azar, ritmo, octavas, largo, sostener
+         MARP, MARPMODO, MARPVEL, MARPOCT, MARPGATE, MARPHOLD, MSEC, MSWING, MCAPAA, MTECLADO, MAFIN, MTRANSP, MCURVA, MESCALA, MTONICA, NM };  // escala: 0 libre, luego mayor, menor, penta mayor, penta menor, dorica, frigia, hirajoshi (8 opciones); tonica 0..11 /11  // MTECLADO: 0 las dos (segun MMODO), .5 solo A, 1 solo B  // arpegiador: encendido, sube/baja/ambos/azar, ritmo, octavas, largo, sostener
 
 struct Motor;
 Motor* crea(float sr, uint32_t semilla);

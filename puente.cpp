@@ -26,3 +26,6 @@ API const float* scope() { return ave::osciloscopio(M); }
 API int voices() { return ave::vocesActivas(M); }
 API void step(int capa, int paso, int nota, float fz, float largo, float prob) { ave::secPaso(M, capa, paso, nota, fz, largo, prob); }
 API int secpos() { return ave::secPos(M); }
+static float CZ[64];
+API float* cortesBuf() { return CZ; }
+API int cortes(int lugar) { return ave::cortes(M, lugar, CZ, 32); }

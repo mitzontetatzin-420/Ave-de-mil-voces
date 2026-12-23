@@ -1,5 +1,5 @@
 // Toca cada sonido de fabrica con el motor web, revisa que no truene y ajusta su volumen a un nivel parejo
-const fs=require('fs');eval(fs.readFileSync(__dirname+'/../sonidos.js','utf8').replace('const FABRICA','global.FABRICA').replace('const o=','global.o='));
+const fs=require('fs');const CANTO=process.argv.includes('--canto');eval(fs.readFileSync(__dirname+'/../'+(CANTO?'sonidos-canto.js':'sonidos.js'),'utf8').replace('const FABRICA','global.FABRICA').replace('const o=','global.o='));
 const APP=fs.readFileSync(__dirname+'/../app.src.html','utf8');const NOMBRES=eval(APP.match(/const NOMBRES=('[^']*'\.split\(' '\))/)[1]);
 const DEF=eval(APP.match(/const DEF=(\[[^\]]*\])/)[1]);  // se leen de la pantalla para que nunca se desfasen
 const m=new WebAssembly.Module(fs.readFileSync(__dirname+'/../motor.wasm'));
@@ -14,7 +14,7 @@ FABRICA.forEach(([ave,nombre,c],k)=>{
   const x=motor(); canto(x); x.setM(7,0); x.setAve(0,ave);
   const p=DEF.slice(); for(const [n,v] of Object.entries(c)){const i=NOMBRES.indexOf(n); if(i<0)throw Error('param '+n); p[i]=v}
   p[0]=.8; p.forEach((v,i)=>x.setP(0,i,v));
-  const notas=ave==2?[67]:(p[27]>.34?[48]:[48,55,60,64]); const seg=3.5; let s2=0,pico=0,nan=false,cnt=0,ven=0,vn=0,maxv=0;
+  const cm=p[NOMBRES.indexOf('cmodo')],can=p[NOMBRES.indexOf('canto')]>.5;const notas=can?(cm>.6?[36,38]:[48,55,60]):ave==2?[67]:(p[27]>.34?[48]:[48,55,60,64]); const seg=3.5; let s2=0,pico=0,nan=false,cnt=0,ven=0,vn=0,maxv=0;
   for(let b=0;b<seg*48000/128;b++){ if(b==4)notas.forEach(n=>x.on(n,.8)); if(b==Math.floor(2.5*48000/128))notas.forEach(n=>x.off(n));
     x.process(128); const L=new Float32Array(x.memory.buffer,x.outL(),128); for(const v of L){ if(!Number.isFinite(v))nan=true; pico=Math.max(pico,Math.abs(v)); if(b>20){s2+=v*v;cnt++} ven+=v*v;vn++; if(vn==4800){maxv=Math.max(maxv,ven/vn);ven=0;vn=0} } }
   const rms=Math.sqrt(maxv), db=20*Math.log10(rms+1e-9);
@@ -23,5 +23,5 @@ FABRICA.forEach(([ave,nombre,c],k)=>{
 const meta=-17; // nivel objetivo en dB
 for(const r of res){ r.vol=+Math.min(1,Math.max(.25,.8*Math.pow(10,(meta-r.db)/40))).toFixed(2) }
 console.log(res.map(r=>`${r.ave} ${r.nombre.padEnd(22)} ${String(r.db).padStart(6)} dB  pico ${r.pico}  vol ${r.vol}`).join('\n'));
-if(ajusta) fs.writeFileSync(__dirname+'/../niveles.js','const NIVELES='+JSON.stringify(res.map(r=>r.vol))+';\n');
+if(ajusta) fs.writeFileSync(__dirname+'/../'+(CANTO?'niveles-canto.js':'niveles.js'),'const NIVELES='+JSON.stringify(res.map(r=>r.vol))+';\n');
 console.log('malos',malos); process.exit(malos?1:0);

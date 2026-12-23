@@ -17,18 +17,20 @@ jobs:
           if [ -n "$FIRMA" ]; then echo "$FIRMA" | base64 -d > android/prueba.keystore; echo "Firma fija"; else keytool -genkeypair -keystore android/prueba.keystore -storetype JKS -alias nw -keyalg RSA -keysize 2048 -validity 10000 -storepass naturalwaves -keypass naturalwaves -dname "CN=Natural Waves, C=MX"; fi
           export NDK_V=$(ls $ANDROID_HOME/ndk | grep '^27' | tail -1); echo "NDK $NDK_V"
           cd android && gradle --no-daemon assembleRelease 2>&1 | tee /tmp/b.log | tail -120; test ${PIPESTATUS[0]} = 0
-          mkdir -p /tmp/sal && cp app/build/outputs/apk/release/app-release.apk "/tmp/sal/Ave-de-mil-voces.apk"
-          BT=$(ls -d $ANDROID_HOME/build-tools/* | tail -1); $BT/apksigner verify /tmp/sal/*.apk && $BT/aapt2 dump badging /tmp/sal/*.apk | head -6; ls -la /tmp/sal
+          mkdir -p /tmp/sal && cp app/build/outputs/apk/aves/release/app-aves-release.apk "/tmp/sal/Ave-de-mil-voces.apk" && cp app/build/outputs/apk/canto/release/app-canto-release.apk "/tmp/sal/Ave-Canto.apk"
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | tail -1); for a in /tmp/sal/*.apk; do $BT/apksigner verify $a && $BT/aapt2 dump badging $a | head -3; done; ls -la /tmp/sal
       - uses: actions/upload-artifact@v4
         with: { name: Ave-de-mil-voces-APK, path: /tmp/sal/Ave-de-mil-voces.apk }
+      - uses: actions/upload-artifact@v4
+        with: { name: Ave-Canto-APK, path: /tmp/sal/Ave-Canto.apk }
       - name: KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         continue-on-error: true
-        with: { api-level: 34, target: default, arch: x86_64, profile: pixel_6, disable-animations: true, script: bash android/prueba-emulador.sh }
+        with: { api-level: 34, target: default, arch: x86_64, profile: pixel_6, disable-animations: true, script: bash android/prueba-emulador.sh /tmp/sal/Ave-de-mil-voces.apk mx.naturalwaves.avedemilvoces aves && bash android/prueba-emulador.sh /tmp/sal/Ave-Canto.apk mx.naturalwaves.avecanto canto }
       - name: Guardar APK y capturas en la rama salida
         if: always()
         run: |
-          mkdir -p /tmp/sal && cp -r /tmp/fotos/* /tmp/sal/ 2>/dev/null || true; cat /tmp/sal/*.txt 2>/dev/null | tail -60 || true
+          mkdir -p /tmp/sal && cp -r /tmp/fotos/* /tmp/sal/ 2>/dev/null || true; for d in /tmp/sal/aves /tmp/sal/canto; do echo "== $d"; cat $d/*.txt 2>/dev/null | tail -40; done || true
           cd /tmp/sal && git init -q -b salida && git add -A && git -c user.name=ci -c user.email=ci@local commit -qm "APK y capturas [skip ci]" && git push -qf https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} salida
