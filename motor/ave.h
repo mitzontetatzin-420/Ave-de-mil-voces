@@ -28,7 +28,7 @@ enum P {
 
 // Mezcla de las dos capas y sala compartida
 enum M { MMODO, MPUNTO, MVOLA, MVOLB, MSALA, MBRILLO, MVOL, MCAPAB,
-         MARP, MARPMODO, MARPVEL, MARPOCT, MARPGATE, MARPHOLD, MSEC, MSWING, NM };  // arpegiador: encendido, sube/baja/ambos/azar, ritmo, octavas, largo, sostener
+         MARP, MARPMODO, MARPVEL, MARPOCT, MARPGATE, MARPHOLD, MSEC, MSWING, MCAPAA, MTECLADO, NM };  // MTECLADO: 0 las dos (segun MMODO), .5 solo A, 1 solo B  // arpegiador: encendido, sube/baja/ambos/azar, ritmo, octavas, largo, sostener
 
 struct Motor;
 Motor* crea(float sr, uint32_t semilla);

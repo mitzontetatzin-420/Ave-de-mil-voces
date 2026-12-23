@@ -15,6 +15,12 @@ const {chromium}=require('playwright');
  await p.evaluate(()=>{cambiaAve(3,true);ponP(I.fuente,1);ponP(I.lugar,oc(3,8));E('on',60,.9)});await espera(900);ver('Tecolote desmenuza el canto ('+(await pico()).toFixed(2)+')',await pico()>.02);await p.evaluate(()=>E('alloff'));await espera(500);
  await p.evaluate(()=>{S.mz[MI.capab]=1;S.mz[MI.modo]=oc(1,3);mandaTodo();E('on',40,.8);E('on',80,.8)});await espera(700);ver('capas divididas suenan',await pico()>.02);await p.evaluate(()=>E('alloff'));
  await p.evaluate(()=>{S.mz[MI.arp]=1;S.mz[MI.modo]=oc(0,3);mandaTodo();E('on',60,.8);E('on',64,.8);E('on',67,.8)});await espera(1200);ver('arpegio suena',await pico()>.02);await p.evaluate(()=>{E('off',60);E('off',64);E('off',67);S.mz[MI.arp]=0;mandaTodo()});
+ // capas por separado: con el volumen de A en cero, la capa A queda muda y la B suena al elegirla
+ await p.evaluate(()=>{E('alloff');S.teclado='elegida';S.edit=1;aplica(deFabrica(0));S.edit=0;syncTeclado();S.pag='tocar';render();S.mz[MI.vola]=0;E('setM',MI.vola,0)});await espera(3000);await p.evaluate(()=>nOn(64,.8));await espera(700);const pA=await pico();await p.evaluate(()=>{E('off',64)});await espera(1500);
+ await p.evaluate(()=>{document.querySelector('.capa[data-capa="1"]').click();nOn(64,.8)});await espera(700);const pB=await pico();await p.evaluate(()=>{E('off',64);S.mz[MI.vola]=.8;E('setM',MI.vola,.8)});
+ ver('capas por separado: A muda '+pA.toFixed(3)+', B suena '+pB.toFixed(3),pA<pB/5&&pB>.03);
+ const tq=await p.evaluate(()=>{S.edit=0;syncTeclado();S.pag='tocar';render();const t=[...document.querySelectorAll('#lado .pill')].find(b=>b.textContent.startsWith('Toca'));const a=t.textContent;t.click();return [a,S.teclado,S.mz[MI.teclado]]});ver('botón Toca solo A / A + B ('+tq.join(', ')+')',tq[0]=='Toca solo A'&&tq[1]=='dos'&&tq[2]==0);
+ await p.evaluate(()=>{S.teclado='elegida';syncTeclado();persiste()});await espera(1500);
  await p.evaluate(()=>{S.pag='secuencia';render();S.mz[MI.sec]=1;E('setM',MI.sec,1);mandaSec()});await espera(1200);
  const sq=await p.evaluate(()=>({pos:secAhora,ahora:document.querySelectorAll('.paso.ahora').length}));const pk=await pico();ver('secuenciador corre (paso '+sq.pos+', pico '+pk.toFixed(2)+')',sq.pos>=0&&sq.ahora==1&&pk>.02);
  await p.evaluate(()=>{S.sec.sel=2;secNota(67,.9)});ver('con un paso elegido, la tecla pone su nota',await p.evaluate(()=>S.sec.capas[S.sec.edit][2].n==67&&S.sec.sel==3));

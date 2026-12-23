@@ -176,7 +176,7 @@ const float DEF[NP] = {
 } // namespace
 
 struct Motor {
-  float sr, dt; Azar r; Capa c[CAPAS]; float mz[NM] = {0, .5f, .8f, .8f, .5f, .6f, .85f, 0, 0, 0, .5f, 0, .5f, 0, 0, 0};
+  float sr, dt; Azar r; Capa c[CAPAS]; float mz[NM] = {0, .5f, .8f, .8f, .5f, .6f, .85f, 0, 0, 0, .5f, 0, .5f, 0, 0, 0, 1, 0};
   // secuenciador
   struct Paso { int nota = -1; float fz = .8f, largo = .5f, prob = 1; } sec[CAPAS][PASOS]; bool secAntes = false; double secInicio = 0; long secUlt = -1; int secPos = -1, secSuena[CAPAS] = {-1, -1}; double secFin[CAPAS] = {0, 0}; int extEdad = 1000;
   // arpegiador
@@ -442,8 +442,13 @@ void ponParam(Motor* m, int k, int i, float v) { if (k >= 0 && k < CAPAS && i >=
 float param(Motor* m, int k, int i) { return (k >= 0 && k < CAPAS && i >= 0 && i < NP) ? m->c[k].p[i] : 0.f; }
 void ponMezcla(Motor* m, int i, float v) { if (i >= 0 && i < NM) m->mz[i] = lim(v, 0.f, 1.f); }
 static void suena(Motor* m, int nota, float fz) {
-  fz = lim(fz, 0.f, 1.f); const int modo = std::min(2, (int)(m->mz[MMODO] * 3)); const bool b = m->mz[MCAPAB] > .5f;
+  fz = lim(fz, 0.f, 1.f); const int modo = std::min(2, (int)(m->mz[MMODO] * 3)); const bool a = m->mz[MCAPAA] > .5f, b = m->mz[MCAPAB] > .5f;
+  const int tec = (int)std::lround(lim(m->mz[MTECLADO], 0.f, 1.f) * 2);  // 0 las dos, 1 solo A, 2 solo B
+  if (tec == 1) { if (a) notaCapa(*m, 0, nota, fz, 1); return; }
+  if (tec == 2) { if (b) notaCapa(*m, 1, nota, fz, 1); return; }
+  if (!a && !b) return;
   if (!b) { notaCapa(*m, 0, nota, fz, 1); return; }
+  if (!a) { notaCapa(*m, 1, nota, fz, 1); return; }
   if (modo == 0) { notaCapa(*m, 0, nota, fz, 1); notaCapa(*m, 1, nota, fz, 1); }
   else if (modo == 1) { const int punto = 36 + (int)std::lround(m->mz[MPUNTO] * 48); notaCapa(*m, nota < punto ? 0 : 1, nota, fz, 1); }
   else { const float t = lim((fz - .45f) / .3f, 0.f, 1.f); const float wb = t * t * (3 - 2 * t), wa = 1 - wb; if (wa > .03f) notaCapa(*m, 0, nota, fz, wa); if (wb > .03f) notaCapa(*m, 1, nota, fz, wb); }
@@ -504,7 +509,7 @@ static void secAvanza(Motor* m) {
   if ((idx & 1) && fr < sw) idx--;  // columpio: los pasos pares (2, 4, 6...) llegan un poco tarde
   if (idx <= m->secUlt) return;
   m->secUlt = idx; const int p = (int)(idx % PASOS); m->secPos = p;
-  for (int k = 0; k < CAPAS; k++) { if (k == 1 && m->mz[MCAPAB] <= .5f) continue; const auto& s = m->sec[k][p];
+  for (int k = 0; k < CAPAS; k++) { if ((k == 1 && m->mz[MCAPAB] <= .5f) || (k == 0 && m->mz[MCAPAA] <= .5f)) continue; const auto& s = m->sec[k][p];
     if (s.nota < 0 || (s.prob < .999f && m->r.f() > s.prob)) continue;
     if (m->secSuena[k] >= 0) callaCapa(m, k, m->secSuena[k]);
     notaCapa(*m, k, s.nota, lim(s.fz, .05f, 1.f), 1); m->secSuena[k] = s.nota; m->secFin[k] = m->pulso + .25 * (.08 + s.largo * 1.9); }
@@ -532,9 +537,9 @@ void procesa(Motor* m, float* L, float* R, int n) {
   n = std::min(n, BLOQUE); std::memset(L, 0, n * 4); std::memset(R, 0, n * 4);
   arpAvanza(m, n); secAvanza(m);
   float envL[BLOQUE] = {0}, envR[BLOQUE] = {0};
-  const bool b = m->mz[MCAPAB] > .5f;
-  for (int k = 0; k < (b ? 2 : 1); k++) {
-    Capa& c = m->c[k]; procesaCapa(*m, k, n); if (c.silencio > 6) continue;
+  const bool enc[CAPAS] = {m->mz[MCAPAA] > .5f, m->mz[MCAPAB] > .5f};
+  for (int k = 0; k < CAPAS; k++) {
+    if (!enc[k]) continue; Capa& c = m->c[k]; procesaCapa(*m, k, n); if (c.silencio > 6) continue;
     const float env = c.p[RENVIO]; for (int i = 0; i < n; i++) { L[i] += c.bufL[i]; R[i] += c.bufR[i]; envL[i] += c.bufL[i] * env; envR[i] += c.bufR[i] * env; }
   }
   // sala: 8 lineas con mezcla de Hadamard

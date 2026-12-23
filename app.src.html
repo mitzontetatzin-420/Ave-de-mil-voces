@@ -241,6 +241,15 @@ header{border-bottom:1px solid color-mix(in srgb,var(--oro) 30%,transparent)}
 .paso.ahora{box-shadow:0 0 0 2px #FFF6D6,0 0 18px var(--oro);transform:translateY(-2px)}
 .grupo.editor{flex-basis:100%;max-width:640px}
 .grupo.editor h3{color:var(--oro)}
+/* mini mezcla de capas en Tocar */
+.mezclita{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.mezclita .fila{display:flex;align-items:center;gap:8px}
+.mezclita .pill{flex:none;min-width:118px;justify-content:flex-start;padding:6px 12px;font-size:14px}
+.mezclita .pill[aria-pressed=false]{opacity:.55;text-decoration:line-through}
+.mezclita input[type=range]{flex:1;accent-color:var(--oro);height:28px;min-width:60px}
+.grupo.tenue{opacity:.5}
+.capa.teclado .letra::after{content:' ♪';color:var(--oro)}
+@media (max-height:520px){#lado{gap:5px;padding:6px 10px 6px 4px}#vuelo{min-height:56px}#vuelo .hint{font-size:17px}.mezclita{gap:4px;margin-top:0}.mezclita .pill,.minis .pill{padding:4px 10px;font-size:13px;min-height:32px}.mezclita .pill{min-width:104px}.minis{flex-wrap:nowrap}}
 </style></head><body>
 <div id="fondo" aria-hidden="true"><canvas class="cielo"></canvas><div class="giro b"></div><div class="giro a"></div></div><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="gArco" x1="0" y1="1" x2="1" y2="0"><stop offset="0" style="stop-color:var(--c1)"/><stop offset=".55" style="stop-color:var(--oro)"/><stop offset="1" style="stop-color:#FFF6D6"/></linearGradient></defs></svg>
 <div id="app">
@@ -267,8 +276,8 @@ const AVES_IMG=(@@AVESIMG@@).map(b=>{if(!b)return null;const t=atob(b),u=new Uin
 const NOMBRES='vol a1 a2 a3 a4 a5 a6 ruido ftipo corte reso calor fenv ftecla fa fd fs fr aa ad as ar lforma lvel ltono lfiltro ltimbre modo glide ancho paneo dtipo dcant coro etiempo eretro emezcla ebrillo renvio vel bend octava etimbre fino fuente lugar libre reserva'.split(' ');
 const I=Object.fromEntries(NOMBRES.map((n,i)=>[n,i]));
 const DEF=[.8,.2,.2,.3,.5,0,.5,0,0,.6,.2,.2,.6,.5,.02,.35,.6,.35,.02,.4,.8,.4,0,.4,0,0,0,0,0,.3,.5,0,0,0,.45,.3,0,.6,.15,.6,.17,.5,0,.5,0,0,0,0];
-const MZ='modo punto vola volb sala brillo vol capab arp arpmodo arpvel arpoct arpgate arphold sec swing'.split(' ');
-const MDEF=[0,.5,.8,.8,.5,.6,.85,0,0,0,.5,0,.5,0,0,0];
+const MZ='modo punto vola volb sala brillo vol capab arp arpmodo arpvel arpoct arpgate arphold sec swing capaa teclado'.split(' ');
+const MDEF=[0,.5,.8,.8,.5,.6,.85,0,0,0,.5,0,.5,0,0,0,1,.5];
 const MI=Object.fromEntries(MZ.map((n,i)=>[n,i]));
 const AVES=[
  {n:'Quetzal',d:'Analógico: cálido, gordo, de cuerdas y bajos',ar:['#35B376','#E8343F','#F6C944','#1FD1A5','#FF7A2E'],suelo:'#0B3D2E',suelo2:'#0f4a38',acento:'#E8343F',segundo:'#35B376',tinta:'#F3EBD3',
@@ -300,7 +309,7 @@ const guardaLS=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function deFabrica(k){const [ave,nombre,c]=FABRICA[k];const p=DEF.slice();for(const [n,v] of Object.entries(c))p[I[n]]=v;p[0]=NIVELES[k]??.8;return {ave,p,nombre,origen:'f'+k}}
 const fabricaDe=a=>FABRICA.map((f,k)=>[f,k]).filter(([f])=>f[0]==a).map(([,k])=>k);
 let S=leeLS('ave-estado',null);
-if(S&&S.mz)while(S.mz.length<MDEF.length)S.mz.push(MDEF[S.mz.length]);
+if(S&&S.mz){if(S.mz.length<MDEF.length&&S.teclado==null)S.mz[MI.capab]=1;while(S.mz.length<MDEF.length)S.mz.push(MDEF[S.mz.length])}
 if(S&&S.capas)S.capas.forEach((c,k)=>{if(!(c.ave<AVES.length)){const d=k?deFabrica(fabricaDe(2)[0]):deFabrica(0);S.capas[k]=d}});
 if(!S||!S.capas||S.v!==1){const a=deFabrica(0),b=deFabrica(fabricaDe(2)[0]);S={v:1,capas:[a,b],mz:MDEF.slice(),edit:0,pag:'tocar',oct:4,bpm:120};S.mz[MI.capab]=1}
 let MIOS=leeLS('ave-mios',[[],[],[],[],[]]),MEZCLAS=leeLS('ave-mezclas',[]);
@@ -316,7 +325,7 @@ function E(f,...a){ if(NAT){cola.push([OPS.indexOf(f),...a].join());if(cola.leng
 function cargaCanto(lugar,datos,sr){ if(NAT){const b=new Int16Array(datos.length);for(let i=0;i<datos.length;i++)b[i]=Math.max(-32767,Math.min(32767,datos[i]*32767));let s='';const u=new Uint8Array(b.buffer);for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));NAT.muestra(lugar,btoa(s),sr);return}
   if(node&&node.port){node.port.postMessage([['load',lugar,datos,sr]]);return}
   if(X){const n=Math.min(datos.length,48000*12*4);new Float32Array(X.memory.buffer,X.bufCarga(),n).set(datos.subarray(0,n));X.load(lugar,n,sr)}}
-function mandaTodo(){S.capas.forEach((c,k)=>{E('setAve',k,c.ave);c.p.forEach((v,i)=>E('setP',k,i,v))});S.mz.forEach((v,i)=>E('setM',i,v));E('bpm',S.bpm||120);mandaSec()}
+function mandaTodo(){while(S.mz.length<MDEF.length)S.mz.push(MDEF[S.mz.length]);syncTeclado();S.capas.forEach((c,k)=>{E('setAve',k,c.ave);c.p.forEach((v,i)=>E('setP',k,i,v))});S.mz.forEach((v,i)=>E('setM',i,v));E('bpm',S.bpm||120);mandaSec()}
 const CARGA=`function carga(m){const im={};for(const i of WebAssembly.Module.imports(m))(im[i.module]??={})[i.name]=()=>0;const x=new WebAssembly.Instance(m,im).exports;if(x._initialize)x._initialize();return x}`;
 const TRABAJO=CARGA+`
 registerProcessor('ave',class extends AudioWorkletProcessor{constructor(o){super();this.n=0;const x=this.x=carga(new WebAssembly.Module(o.processorOptions.b));x.init(sampleRate,o.processorOptions.s);
@@ -389,6 +398,8 @@ function perillaM(n,etq,fmt){const i=MI[n];const k=el('div','k');k.tabIndex=0;k.
  k.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;S.mz[i]=Math.max(0,Math.min(1,v0+(y0-e.clientY)/160));E('setM',i,S.mz[i]);pinta()});
  const fin=e=>{if(e.pointerId===id){id=null;k.classList.remove('mov');persiste()}};k.addEventListener('pointerup',fin);k.addEventListener('pointercancel',fin);return k}
 function opcionesM(n,nombres,cb){const i=MI[n],d=el('div','seg');const pinta=()=>{const k=op(S.mz[i],nombres.length);[...d.children].forEach((b,j)=>b.setAttribute('aria-pressed',j==k))};nombres.forEach((t,k)=>{const b=el('button');b.textContent=t;b.onclick=()=>{arranca();S.mz[i]=oc(k,nombres.length);E('setM',i,S.mz[i]);pinta();persiste();cb&&cb()};d.append(b)});pinta();return d}
+function mezclita(){const d=el('div','mezclita');[0,1].forEach(k=>{const f=el('div','fila');const b=el('button','pill');b.textContent=(k?'B':'A')+' · '+AVES[S.capas[k].ave].n;b.setAttribute('aria-pressed',enc(k));b.title='Encender o apagar la capa '+(k?'B':'A');b.onclick=()=>{arranca();ponEnc(k,!enc(k));b.setAttribute('aria-pressed',enc(k));say('Capa '+(k?'B':'A')+(enc(k)?' encendida':' apagada'),1800)};
+ const r=el('input');r.type='range';r.min=0;r.max=100;r.value=Math.round(S.mz[k?MI.volb:MI.vola]*100);r.setAttribute('aria-label','Volumen de la capa '+(k?'B':'A'));r.oninput=()=>{const i=k?MI.volb:MI.vola;S.mz[i]=r.value/100;E('setM',i,S.mz[i])};r.onchange=()=>persiste();f.append(b,r);d.append(f)});return d}
 // ================= paginas =================
 function titulo(t,p){const d=el('div','tit');const h=el('h2');h.textContent=t;d.append(h);if(p){const q=el('p');q.textContent=p;d.append(q)}return d}
 const PAG={
@@ -399,7 +410,8 @@ tocar(){const s=el('section','pag');s.id='ptocar';
  lado.append(v);const minis=el('div','minis');
  const arp=el('button','pill');arp.textContent='Arpegio';arp.setAttribute('aria-pressed',S.mz[MI.arp]>.5);arp.onclick=()=>{arranca();S.mz[MI.arp]=S.mz[MI.arp]>.5?0:1;E('setM',MI.arp,S.mz[MI.arp]);arp.setAttribute('aria-pressed',S.mz[MI.arp]>.5);persiste();say(S.mz[MI.arp]>.5?'Arpegio encendido: sus ajustes están en Mezcla':'Arpegio apagado',2500)};
  const hold=el('button','pill');hold.textContent='Sostener';hold.id='bhold';hold.setAttribute('aria-pressed',sostener);hold.onclick=()=>{sostener=!sostener;hold.setAttribute('aria-pressed',sostener);if(!sostener)soltarSostenidas()};
- minis.append(arp,hold);lado.append(minis);s.append(esc,lado);vuelo(v);return s},
+ const tq=el('button','pill');tq.textContent=textoTeclado();tq.setAttribute('aria-pressed',S.teclado=='dos');tq.onclick=()=>{arranca();S.teclado=S.teclado=='dos'?'elegida':'dos';if(S.teclado=='dos'){ponEnc(0,true);ponEnc(1,true)}syncTeclado();persiste();render();say(S.teclado=='dos'?'El teclado toca las dos capas a la vez (juntas, divididas o por fuerza: en Mezcla)':'El teclado toca solo la capa elegida arriba: toca A o B para cambiar',3200)};
+ minis.append(tq,arp,hold);lado.append(mezclita(),minis);s.append(esc,lado);vuelo(v);return s},
 sonido(){const s=el('section','pag');s.id='psonido';const a=C().ave,c=C();s.append(titulo('Voz de '+AVES[a].n,AVES[a].d));
  if(a==2){s.append(grupo('Fuente',opciones(I.fuente,['Canto sintético','Mi canto grabado'],'grande',()=>render())));
   if(c.p[I.fuente]<.5){s.append(grupo('Especie',opciones(I.a1,ESPECIES,'grande')));s.append(grupo('Canto',K('a2','a3','a4','a5','a6','libre','ruido'),K('octava','fino')))}
@@ -433,9 +445,11 @@ secuencia(){const s=el('section','pag');s.append(titulo('Secuencia','La app toca
 cantos(){const s=el('section','pag');s.append(titulo('Cantos','Del 1 al 4 canta cada ave de verdad; el 5 y el 6 son el bosque. Graba o carga los tuyos en cualquier lugar. Clarín los toca y Tecolote los desmenuza.'));
  const g=el('div','lugares');for(let k=0;k<8;k++)g.append(tarjetaLugar(k));s.append(g);
  const n=el('p','nota');n.textContent='Cada canto dura hasta 12 segundos y se guarda en este aparato. Toca la tecla Do central para oír el canto en su tono original. Los sonidos «Mi canto» usan el lugar 7. Si grabas encima de un canto de fábrica, el botón Original lo regresa.';s.append(n);return s},
-mezcla(){const s=el('section','pag');s.append(titulo('Mezcla','Dos aves a la vez: juntas, divididas en el teclado o según la fuerza con que toques.'));
- const b=el('button','pill');b.textContent=S.mz[MI.capab]>.5?'Capa B encendida':'Capa B apagada';b.setAttribute('aria-pressed',S.mz[MI.capab]>.5);b.onclick=()=>{S.mz[MI.capab]=S.mz[MI.capab]>.5?0:1;E('setM',MI.capab,S.mz[MI.capab]);persiste();pintaCapas();render()};
- s.append(grupo('Capas',b,opcionesM('modo',['Juntas','Divididas','Por fuerza']),perillaM('punto','División',v=>{const n=36+Math.round(v*48);return NOTAS[n%12]+(Math.floor(n/12)-1)}),perillaM('vola','Volumen A'),perillaM('volb','Volumen B'),perillaM('vol','General')));
+mezcla(){const s=el('section','pag');s.append(titulo('Mezcla','Cada capa es un ave con su propio sonido. Enciende, apaga y ajusta cada una, y elige cuál toca el teclado.'));
+ [0,1].forEach(k=>{const b=el('button','pill');const pb=()=>{b.textContent=enc(k)?'Encendida':'Apagada';b.setAttribute('aria-pressed',enc(k))};pb();b.onclick=()=>{ponEnc(k,!enc(k));pb()};s.append(grupo('Capa '+(k?'B':'A')+' · '+AVES[S.capas[k].ave].n,b,perillaM(k?'volb':'vola','Volumen')))});
+ const tq=el('div','seg grande');[['elegida','Solo la capa elegida'],['dos','Las dos a la vez']].forEach(([v,t])=>{const b=el('button');b.textContent=t;b.setAttribute('aria-pressed',S.teclado==v);b.onclick=()=>{S.teclado=v;if(v=='dos'){ponEnc(0,true);ponEnc(1,true)}syncTeclado();persiste();render()};tq.append(b)});
+ const gt=grupo('El teclado toca',tq);const ntq=el('p','nota');ntq.textContent=S.teclado=='dos'?'Las dos capas responden al teclado. Abajo eliges cómo se reparten.':'Toca A o B arriba para elegir qué capa suena con el teclado. El secuenciador sigue tocando las dos.';gt.append(ntq);s.append(gt);
+ const gd=grupo('Las dos a la vez',opcionesM('modo',['Juntas','Divididas','Por fuerza']),perillaM('punto','División',v=>{const n=36+Math.round(v*48);return NOTAS[n%12]+(Math.floor(n/12)-1)}),perillaM('vol','General'));if(S.teclado!='dos')gd.classList.add('tenue');s.append(gd);
  s.append(grupo('Arpegio',opcionesM('arp',['Apagado','Encendido']),opcionesM('arpmodo',['Sube','Baja','Sube y baja','Azar'])),grupo('Ritmo',opcionesM('arpvel',['1/4','1/8','1/8 T','1/16','1/16 T','1/32'])),grupo('Alcance',opcionesM('arpoct',['1 oct','2 oct','3 oct']),perillaM('arpgate','Largo'),opcionesM('arphold',['Para al soltar','Sigue solo'])));
  const t=el('div','k');const tk=()=>{if(!t.isConnected&&tkReloj===tk&&t.dataset.on)return;t.querySelector('.v').textContent=Math.round(S.bpm)+'';t.querySelector('.l').textContent=RELOJ.vivo?'Reloj MIDI':'Tempo'};t.innerHTML='<svg viewBox="0 0 58 58"><circle class="cara" cx="29" cy="29" r="18"/></svg><div class="v"></div><div class="l">Tempo</div>';tk();tkReloj=tk;t.dataset.on=1;
  let y0=0,b0=0,id=null;t.addEventListener('pointerdown',e=>{id=e.pointerId;t.setPointerCapture(id);y0=e.clientY;b0=S.bpm});t.addEventListener('pointermove',e=>{if(e.pointerId!==id||RELOJ.vivo)return;S.bpm=Math.max(40,Math.min(240,Math.round(b0+(y0-e.clientY)/3)));E('bpm',S.bpm);tk()});t.addEventListener('pointerup',()=>{id=null;persiste()});
@@ -555,7 +569,12 @@ async function midiBoton(){arranca();if(NAT){const n=NAT.midiHay();say(n?'Conect
  if(!navigator.requestMIDIAccess)return say('Este navegador no acepta MIDI. Usa Chrome o Edge en compu o en Android.',6000);
  try{accMidi=accMidi||await navigator.requestMIDIAccess();const ver=()=>{const ins=[...accMidi.inputs.values()];ins.forEach(i=>i.onmidimessage=e=>webMidi(e.data,e.timeStamp));window.midiHay(ins.map(i=>i.name).join(', '))};accMidi.onstatechange=ver;ver();say(midiNombres?'Conectado: '+midiNombres:'Conecta tu teclado MIDI por USB.',5000)}catch(e){say('No me dieron permiso de usar MIDI.')}}
 // ================= capas, aves y sonidos =================
-function pintaCapas(){$$('.capa').forEach(b=>{const k=+b.dataset.capa,c=S.capas[k],a=AVES[c.ave];b.setAttribute('aria-pressed',k==S.edit);b.classList.toggle('apagada',k==1&&S.mz[MI.capab]<.5);
+// ---- capas: cual suena, cual toca el teclado ----
+const enc=k=>S.mz[k?MI.capab:MI.capaa]>.5;
+function ponEnc(k,v){S.mz[k?MI.capab:MI.capaa]=v?1:0;E('setM',k?MI.capab:MI.capaa,v?1:0);persiste();pintaCapas()}
+function syncTeclado(){if(S.teclado==null)S.teclado='elegida';const v=S.teclado=='dos'?0:(S.edit?1:.5);S.mz[MI.teclado]=v;E('setM',MI.teclado,v)}
+const textoTeclado=()=>S.teclado=='dos'?'Toca A + B':'Toca solo '+(S.edit?'B':'A');
+function pintaCapas(){$$('.capa').forEach(b=>{const k=+b.dataset.capa,c=S.capas[k],a=AVES[c.ave];b.setAttribute('aria-pressed',k==S.edit);b.classList.toggle('apagada',!enc(k));b.classList.toggle('teclado',S.teclado!='dos'&&k==S.edit||S.teclado=='dos');
  b.innerHTML=`<span class="ico" style="background:${a.suelo}">${aveSVG(c.ave)}</span><span><span class="letra">${k?'B':'A'}</span> <b>${a.n}</b><small></small></span>`;b.querySelector('small').textContent=(c.mod?'• ':'')+c.nombre});
  $('#pnombre').textContent=(C().mod?'• ':'')+C().nombre}
 function cambiaAve(a,silencio){const c=C();if(c.ave==a)return;const ks=fabricaDe(a);const n=deFabrica(ks[0]);S.capas[S.edit]=n;E('setAve',S.edit,a);n.p.forEach((v,i)=>E('setP',S.edit,i,v));if(!silencio)say(AVES[a].n+': '+AVES[a].d);tema();persiste();render()}
@@ -587,7 +606,7 @@ function render(){tema();rail();pintaCapas();document.body.classList.toggle('edi
 let raf=0;function dibujaEscena(){cancelAnimationFrame(raf);const cv=$('#escena canvas');if(!cv)return;const g=cv.getContext('2d');const loop=()=>{if(!cv.isConnected)return;if(NAT&&listo){try{const s=NAT.estado().split(',').map(Number);if(s.length>=128)scope=Float32Array.from(s.slice(-128))}catch(e){}}
  const w=cv.width=cv.clientWidth*devicePixelRatio,h=cv.height=cv.clientHeight*devicePixelRatio;g.clearRect(0,0,w,h);g.lineWidth=3*devicePixelRatio;g.lineJoin='round';g.strokeStyle=ORO;g.shadowColor=ORO;g.shadowBlur=8;g.beginPath();
  for(let i=0;i<128;i++){const x=i/127*w,y=h/2-(scope[(i)%128]||0)*h*.45;i?g.lineTo(x,y):g.moveTo(x,y)}g.stroke();raf=requestAnimationFrame(loop)};loop()}
-$$('.capa').forEach(b=>b.addEventListener('click',()=>{const k=+b.dataset.capa;if(k==1&&S.mz[MI.capab]<.5){S.mz[MI.capab]=1;E('setM',MI.capab,1);say('Capa B encendida: ahora suenan dos aves')}if(S.edit==k){hojaSonidos();return}S.edit=k;persiste();render()}));
+$$('.capa').forEach(b=>b.addEventListener('click',()=>{const k=+b.dataset.capa;if(!enc(k)){ponEnc(k,true);say('Capa '+(k?'B':'A')+' encendida')}if(S.edit==k){hojaSonidos();return}S.edit=k;syncTeclado();persiste();render();if(S.teclado!='dos')say('El teclado toca la capa '+(k?'B':'A')+': '+AVES[S.capas[k].ave].n,2200)}));
 $$('#preset .ar').forEach(b=>b.onclick=()=>siguiente(+b.dataset.p));$('#pnombre').onclick=hojaSonidos;$('#bguardar').onclick=hojaGuardar;
 // grabar lo que tocas
 let rec=null,recT=0;$('#bgraba').onclick=async()=>{await arranca();const b=$('#bgraba');
@@ -659,6 +678,6 @@ if(NAT&&NAT.prueba&&NAT.prueba()){setTimeout(async()=>{const log=t=>console.log(
  const est=()=>NAT.estado().split(',').map(Number);E('on',60,.8);E('on',64,.8);await new Promise(r=>setTimeout(r,800));let e=est();log('voces '+e[1]+' carga '+e[0]+' pico '+Math.max(...e.slice(-128).map(Math.abs)).toFixed(3));
  E('alloff');for(let a=0;a<AVES.length;a++){cambiaAve(a,true);E('on',67,.8);await new Promise(r=>setTimeout(r,700));e=est();log('ave '+a+' voces '+e[1]+' carga '+e[0].toFixed(3)+' pico '+Math.max(...e.slice(-128).map(Math.abs)).toFixed(3));E('off',67)}
  const d=new Float32Array(48000);for(let i=0;i<d.length;i++)d[i]=Math.sin(i*.4)*Math.sin(i/48000*Math.PI);cargaCanto(0,d,48000);cambiaAve(2,true);ponP(I.fuente,1);ponP(I.lugar,oc(0,8));E('on',60,.9);await new Promise(r=>setTimeout(r,600));e=est();log('canto cargado pico '+Math.max(...e.slice(-128).map(Math.abs)).toFixed(3));E('alloff');
- S.mz[MI.capab]=1;E('setM',MI.capab,1);for(let k=0;k<8;k++)E('on',48+k*3,.9);await new Promise(r=>setTimeout(r,1500));e=est();log('dos capas 8 notas voces '+e[1]+' carga '+e[0].toFixed(3));E('alloff');
+ S.mz[MI.capab]=1;E('setM',MI.capab,1);S.teclado='dos';syncTeclado();for(let k=0;k<8;k++)E('on',48+k*3,.9);await new Promise(r=>setTimeout(r,1500));e=est();log('dos capas 8 notas voces '+e[1]+' carga '+e[0].toFixed(3));E('alloff');
  S.pag='mezcla';render();log('fin')}catch(x){log('error '+x)}},3000)}
 </script></body></html>
