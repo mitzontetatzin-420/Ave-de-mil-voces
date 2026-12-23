@@ -138,7 +138,40 @@ struct Pajaro {
 const float BASE[8] = {1.f, 1.f, 1.f, 1.f, .25f, .5f, 1.f, 1.f};
 
 // ---------- muestras ----------
-struct Muestra { std::vector<float> d; };
+// Un canto cargado y lo que el motor sabe de el: tono que canta (f0), energia y sus trinos (cortes)
+struct Muestra { std::vector<float> d; int hop = 480; std::vector<float> f0, env; std::vector<int> voz; std::vector<std::pair<int, int>> cortes;
+  // la perilla Posicion solo recorre los momentos donde el ave si canta (se salta los silencios)
+  float posVoz(float x) const { if (voz.empty()) return x * (d.size() - 1); const int k = std::clamp((int)(x * voz.size()), 0, (int)voz.size() - 1); return (float)voz[k] * hop; }
+  float raiz(float pos) const { if (f0.empty()) return 2000.f; const int k = std::clamp((int)(pos / hop), 0, (int)f0.size() - 1); return f0[k]; } };
+// Escucha el canto una vez al cargarlo: que tono tiene en cada momento y donde empieza y acaba cada trino
+void analiza(Muestra& mu, float sr) {
+  const int N = (int)mu.d.size(), W = 1024, H = mu.hop; if (N < W) { mu.cortes = {{0, std::max(0, N - 1)}}; return; }
+  const int F = (N - W) / H + 1; mu.f0.assign(F, 0); mu.env.assign(F, 0); std::vector<float> re(W), im(W);
+  const int b0 = std::max(2, (int)(250.f * W / sr)), b1 = std::min(W / 2 - 2, (int)(11000.f * W / sr));
+  for (int k = 0; k < F; k++) { const int o = k * H; double e = 0;
+    for (int i = 0; i < W; i++) { const float x = mu.d[o + i]; e += x * x; re[i] = x * tVen[i * VEN / W]; im[i] = 0; }
+    mu.env[k] = (float)std::sqrt(e / W); fft(re, im, false);
+    int bi = b0; float best = 0; for (int b = b0; b <= b1; b++) { const float g = re[b] * re[b] + im[b] * im[b]; if (g > best) { best = g; bi = b; } }
+    auto mg = [&](int b) { return std::sqrt(re[b] * re[b] + im[b] * im[b]); }; const float a = mg(bi - 1), c0 = mg(bi), c = mg(bi + 1), den = a - 2 * c0 + c;
+    float fpico = (bi + (den != 0 ? .5f * (a - c) / den : 0)) * sr / W;
+    // la fundamental: autocorrelacion (el primer pico fuerte), para no confundir un armonico con la nota del ave
+    for (int b = 0; b < W; b++) { const float g = re[b] * re[b] + im[b] * im[b]; re[b] = g; im[b] = 0; } fft(re, im, true);
+    const float r0 = std::max(1e-12f, re[0]); const int lmin = std::max(2, (int)(sr / 11000.f)), lmax = std::min(W / 2 - 2, (int)(sr / 150.f)); float fac = 0;
+    for (int l = lmin + 1; l < lmax; l++) if (re[l] > re[l - 1] && re[l] >= re[l + 1] && re[l] > .45f * r0) { const float y0 = re[l - 1], y1 = re[l], y2 = re[l + 1], dd = y0 - 2 * y1 + y2; fac = sr / (l + (dd != 0 ? .5f * (y0 - y2) / dd : 0)); break; }
+    mu.f0[k] = fac > 0 ? fac : fpico; }
+  float emax = 1e-9f; for (float e : mu.env) emax = std::max(emax, e);
+  // donde casi no hay canto, el tono se queda con el ultimo que si sono
+  float ult = -1; for (int k = 0; k < F; k++) { if (mu.env[k] > .1f * emax) ult = mu.f0[k]; else if (ult > 0) mu.f0[k] = ult; }
+  ult = -1; for (int k = F - 1; k >= 0; k--) { if (mu.env[k] > .1f * emax) ult = mu.f0[k]; else if (ult > 0 && mu.env[k] <= .1f * emax) mu.f0[k] = ult; }
+  mu.voz.clear(); for (int k = 0; k < F; k++) if (mu.env[k] > .25f * emax) mu.voz.push_back(k);
+  // trinos: tramos donde la energia sube del umbral, con un poco de aire antes y despues
+  std::vector<std::tuple<float, int, int>> tr; const float um = .14f * emax; bool on = false; int ini = 0; float pk = 0;
+  for (int k = 0; k <= F; k++) { const float e = k < F ? mu.env[k] : 0;
+    if (!on && e > um) { on = true; ini = k; pk = e; } else if (on) { pk = std::max(pk, e); if (e < um * .55f || k == F || k - ini > (int)(1.2f * sr / H)) { on = false; if (k - ini >= 3) tr.emplace_back(pk, std::max(0, ini * H - H), std::min(N - 1, k * H + W)); } } }
+  if (tr.size() > 16) { std::sort(tr.begin(), tr.end(), [](auto& x, auto& y) { return std::get<0>(x) > std::get<0>(y); }); tr.resize(16); }
+  std::sort(tr.begin(), tr.end(), [](auto& x, auto& y) { return std::get<1>(x) < std::get<1>(y); });
+  mu.cortes.clear(); for (auto& t : tr) mu.cortes.emplace_back(std::get<1>(t), std::get<2>(t)); if (mu.cortes.empty()) mu.cortes = {{0, N - 1}};
+}
 
 // ---------- voz ----------
 struct Voz {
@@ -148,7 +181,9 @@ struct Voz {
   float z[4] = {0, 0, 0, 0}, ic1 = 0, ic2 = 0;  // filtro
   Pajaro aves[4];
   float pos = 0, cpos = -1;                               // muestra y canto real
-  struct Grano { bool v = false; float p = 0, paso = 1, t = 0, dur = 1; } granos[10]; float sigGrano = 0;
+  struct Grano { bool v = false; float p = 0, paso = 1, t = 0, dur = 1, pan = 0; } granos[16]; float sigGrano = 0, recorre = 0;  // granos del canto
+  int corte = 0; float rpos = -1;  // rebanada que suena
+  float tf = 0, tA = 0, tB = 0; int tPer = 0;  // tono: fase y dos cabezas que leen un ciclo del canto
   float hold = 0, cont = 0;
 };
 
@@ -231,7 +266,7 @@ void iniciaVoz(Motor& m, Capa& c, Voz& v, int nota, float fz, float gan, bool le
     if (v.amp.v < .001f) { v.z[0] = v.z[1] = v.z[2] = v.z[3] = v.ic1 = v.ic2 = 0; }
     for (int j = 0; j < 4; j++) { auto& a = v.aves[j]; a.t = 0; a.sonando = false; a.hueco = j ? v.r.f() * .25f : 0; a.cuenta = 0; a.paso = 0; a.desv = j ? v.r.b() * .12f : 0; }
     // muestra: arranca en el inicio elegido
-    v.pos = -1; v.cpos = -1; for (auto& g : v.granos) g.v = false; v.sigGrano = 0;
+    v.pos = -1; v.cpos = -1; v.rpos = -1; v.tf = 0; v.tA = -1; v.tB = -1; v.recorre = 0; for (auto& g : v.granos) g.v = false; v.sigGrano = 0;
   }
   v.pan = (c.orden++ % 2 ? 1.f : -1.f) * c.p[ANCHO] * (.5f + .5f * v.r.f());
 }
@@ -339,6 +374,63 @@ void fuente(Motor& m, Capa& c, Voz& v, float f, float timbreMod, float envF, flo
 }
 
 // Procesa una capa entera en bL/bR (suma)
+// ---------- el canto como instrumento ----------
+// Tono: granos cortos y parejos afinados a la nota (el ave canta tu melodia). Nube: granos largos, dispersos, que recorren el canto.
+// Rebanadas: cada tecla dispara un trino del canto, tal cual.
+void cantoVoz(Motor& m, Capa& c, Voz& v, float f, float timbreMod, float* s, int n) {
+  const float* p = c.p; auto mm = std::atomic_load(&m.mu[std::min(MUESTRAS - 1, c.ave)]);
+  if (!mm || mm->d.size() < 2048) return;
+  const auto& d = mm->d; const float N = (float)d.size(), mix = p[CANTO], dt = m.dt; const int modo = std::min(2, (int)(p[CMODO] * 3));
+  float buf[BLOQUE]; std::fill(buf, buf + n, 0.f);
+  if (modo == 2) {  // rebanadas
+    const int nc = (int)mm->cortes.size(); if (v.rpos < 0) { v.corte = ((v.nota - 36) % nc + nc) % nc; v.rpos = (float)mm->cortes[v.corte].first; }
+    const auto cz = mm->cortes[v.corte]; const float fin = (float)cz.second, ini = (float)cz.first;
+    const float paso = (p[CFIJO] > .5f ? 1.f : e2((p[FINO] - .5f) * 2 / 12.f)) * e2((std::lround(p[OCTAVA] * 4) - 2)) ;  // libre: suena a su tono; afinado: tono original con octava y afinar
+    const float largo = .1f + p[CTAM] * .9f, finU = ini + (fin - ini) * largo;
+    for (int i = 0; i < n; i++) { float x = 0; if (v.rpos >= 0 && v.rpos < finU - 1) { const int i0 = (int)v.rpos; const float t = v.rpos - i0; x = d[i0] + (d[i0 + 1] - d[i0]) * t;
+        const float resta = finU - v.rpos; if (resta < 256) x *= resta / 256.f; v.rpos += paso; if (v.rpos >= finU - 1 && p[CLAZO] > .5f) v.rpos = ini; }
+      buf[i] = x * 1.6f; }
+  } else if (modo == 0) {  // tono: un pedazo de canto de 1 a 12 periodos se repite afinado a la nota (dos cabezas con ventana, sin chasquidos)
+    const int k = 1 + (int)std::lround(p[CTAM] * 3); /* 1 periodo = afinado puro; mas periodos = mas textura del ave */ const float rec = (p[CREC] - .5f) * 2;
+    v.recorre += rec * std::fabs(rec) * n * dt * .08f; v.recorre -= std::floor(v.recorre);
+    float posN = p[CINI] + timbreMod * .35f + v.recorre; posN -= std::floor(posN); const float pos = std::min(N - 4096, mm->posVoz(posN));
+    const float f0 = std::max(150.f, mm->raiz(pos)), Lc = k * m.sr / f0;          // largo del ciclo en muestras del canto
+    const float fl = p[CFIJO] > .5f ? f * f0 / 261.63f : f;                         // afinado: el canto suena en tu nota; libre: Do4 = su tono
+    const float inc = (fl / k) * dt; const float jit = p[CDISP] * p[CDISP] * .3f;
+    if (v.tA < 0) { v.tA = pos; v.tB = pos; }
+    for (int i = 0; i < n; i++) {
+      float ph = v.tf, ph2 = ph + .5f; if (ph2 >= 1) ph2 -= 1;
+      auto lee = [&](float base, float q) { const float x = base + q * Lc; const int i0 = (int)x; if (i0 < 0 || i0 + 1 >= (int)N) return 0.f; const float t = x - i0; return d[i0] + (d[i0 + 1] - d[i0]) * t; };
+      const float wA = tVen[(int)(ph * VEN)], wB = tVen[(int)(ph2 * VEN)];
+      buf[i] = (lee(v.tA, ph) * wA + lee(v.tB - .5f * Lc, ph2) * wB) * 1.6f; /* la cabeza B lee el mismo punto del ciclo que la A: las ventanas suman 1 */
+      v.tf += inc; if (v.tf >= 1) { v.tf -= 1; v.tA = lim(pos + v.r.b() * jit * Lc * 4, 0.f, N - Lc - 2); }   // cada cabeza toma la posicion nueva al dar la vuelta
+      if (ph < .5f && ph2 + inc >= 1) v.tB = lim(pos + v.r.b() * jit * Lc * 4, Lc, N - Lc - 2);
+    }
+  } else {          // nube: granos
+    const bool tono = false;
+    const float tam = tono ? (.02f + p[CTAM] * .16f) : (.04f + p[CTAM] * p[CTAM] * .9f);       // segundos por grano
+    const float dur = tam * m.sr, dens = tono ? 3.2f / tam : (2.f + p[CDENS] * p[CDENS] * 60.f);  // granos por segundo
+    const float disp = p[CDISP], rec = (p[CREC] - .5f) * 2;                                         // recorrido: -1 atras, 0 quieto, 1 adelante
+    v.recorre += rec * std::fabs(rec) * n * dt * .25f; if (v.recorre > 1) v.recorre -= 1; if (v.recorre < 0) v.recorre += 1;
+    float posN = p[CINI] + timbreMod * .35f + v.recorre; posN -= std::floor(posN); const float pos = std::min(N - dur - 2, mm->posVoz(posN));
+    const float gGr = (tono ? 1.1f : 1.4f) / std::sqrt(std::max(1.f, dens * tam));
+    for (int i = 0; i < n; i++) {
+      v.sigGrano -= dt * dens;
+      if (v.sigGrano <= 0) { v.sigGrano += 1 + (tono ? 0 : v.r.b() * disp * .8f);
+        for (auto& g : v.granos) if (!g.v) { g.v = true; g.t = 0; g.dur = dur * (tono ? 1.f : .7f + .6f * v.r.f());
+          g.p = lim(pos + v.r.b() * disp * (tono ? .01f : .2f) * N, 0.f, N - 2);
+          const float raiz = std::max(150.f, mm->raiz(g.p));
+          float paso = p[CFIJO] > .5f ? std::min(8.f, f / 261.63f) : lim(f / raiz, 1.f / 64, 4.f);   // afinado: el tono del ave cae justo en tu nota
+          if (!tono) paso *= e2(v.r.b() * disp * disp * 12.f / 12.f);
+          g.paso = paso; g.pan = v.r.b() * disp; break; } }
+      float x = 0;
+      for (auto& g : v.granos) if (g.v) { const int i0 = (int)g.p; const float t = g.p - i0; const float smp = (i0 >= 0 && i0 + 1 < (int)N) ? d[i0] + (d[i0 + 1] - d[i0]) * t : 0;
+        x += smp * tVen[std::min(VEN, (int)(g.t / g.dur * VEN))]; g.p += g.paso; g.t += 1; if (g.t >= g.dur || g.p >= N - 2) g.v = false; }
+      buf[i] = x * gGr * 2.f; }
+  }
+  for (int i = 0; i < n; i++) s[i] = s[i] * (1 - mix) + buf[i] * mix;
+}
+
 void procesaCapa(Motor& m, int k, int n) {
   Capa& c = m.c[k]; float* p = c.p; float* oL = c.bufL, *oR = c.bufR; std::memset(oL, 0, n * 4); std::memset(oR, 0, n * 4);
   // LFO de la capa
@@ -357,13 +449,9 @@ void procesaCapa(Motor& m, int k, int n) {
     const float f = hz(v.tono + vib + bendSt);
     // envolventes (por bloque para la modulacion; por muestra para el volumen)
     float envF = v.fil.v; for (int i = 0; i < n; i++) envF = v.fil.paso();
-    fuente(m, c, v, std::min(f, m.sr * .45f), lfT + vxT, envF, s, n);
-    // canto real del ave (lugar 1 Quetzal, 2 Colibri, 3 Clarin, 4 Tecolote) mezclado antes del filtro y la distorsion
-    if (p[CANTO] > .002f) { auto mm = std::atomic_load(&m.mu[std::min(MUESTRAS - 1, c.ave)]);
-      if (mm && mm->d.size() > 256) { const auto& d = mm->d; const float N = (float)d.size(), ini = p[CINI] * (N - 2), mix = p[CANTO];
-        const float paso = p[CFIJO] > .5f ? 1.f : std::min(8.f, f / 261.63f); const bool lazo = p[CLAZO] > .5f; if (v.cpos < 0) v.cpos = ini;
-        for (int i = 0; i < n; i++) { float x = 0; if (v.cpos < N - 1) { const int i0 = (int)v.cpos; const float t = v.cpos - i0; x = d[i0] + (d[i0 + 1] - d[i0]) * t; }
-          v.cpos += paso; if (v.cpos >= N - 1) v.cpos = lazo ? ini : N; s[i] = s[i] * (1 - mix) + x * mix * 2.2f; } } }
+    if (p[CANTO] < .999f) fuente(m, c, v, std::min(f, m.sr * .45f), lfT + vxT, envF, s, n); else std::fill(s, s + n, 0.f);  // solo canto: los osciladores no gastan
+    // el canto del ave (lugar 1 Quetzal, 2 Colibri, 3 Clarin, 4 Tecolote) en una de tres formas, mezclado con los osciladores
+    if (p[CANTO] > .002f) cantoVoz(m, c, v, f, lfT + vxT, s, n);
     // filtro
     const float corte = 20 * std::pow(1000.f, p[CORTE]);
     float oct = (p[FENV] - .5f) * 12 * envF + (v.tono - 60) / 12 * p[FTECLA] + lfF + vyO + (p[VEL] * (v.fuerza - .7f) * 2);
@@ -537,9 +625,11 @@ void cargaMuestra(Motor* m, int lugar, const float* d, int n, float sro) {
   if (lugar < 0 || lugar >= MUESTRAS) return; auto nu = std::make_shared<Muestra>();
   if (d && n > 0) { const double paso = sro / m->sr; const int largo = std::min(MAXLARGO, (int)(n / paso)); nu->d.resize(largo); float pico = 1e-6f;
     for (int i = 0; i < largo; i++) { const double q = i * paso; const int i0 = (int)q; const float t = (float)(q - i0); const float a = d[std::min(i0, n - 1)], b = d[std::min(i0 + 1, n - 1)]; nu->d[i] = a + (b - a) * t; pico = std::max(pico, std::fabs(nu->d[i])); }
-    const float g = .9f / pico; for (auto& x : nu->d) x *= g; }
+    const float g = .9f / pico; for (auto& x : nu->d) x *= g; analiza(*nu, m->sr); }
   std::atomic_store(&m->mu[lugar], nu);
 }
+int cortes(Motor* m, int lugar, float* out, int max) { if (lugar < 0 || lugar >= MUESTRAS) return 0; auto mm = std::atomic_load(&m->mu[lugar]); if (!mm || mm->d.empty()) return 0;
+  const float N = (float)mm->d.size(); int k = 0; for (auto& c : mm->cortes) { if (k >= max) break; out[2 * k] = c.first / N; out[2 * k + 1] = c.second / N; k++; } return k; }
 int largoMuestra(Motor* m, int lugar) { if (lugar < 0 || lugar >= MUESTRAS) return 0; auto x = std::atomic_load(&m->mu[lugar]); return x ? (int)x->d.size() : 0; }
 
 void procesa(Motor* m, float* L, float* R, int n) {

@@ -7,7 +7,7 @@ namespace ave {
 
 constexpr int AVES = 5;        // Quetzal, Colibri, Clarin, Tecolote, Guacamaya
 constexpr int CAPAS = 2;       // A y B, como en Nahual
-constexpr int NP = 52;         // parametros de una capa, todos de 0 a 1
+constexpr int NP = 58;         // parametros de una capa, todos de 0 a 1
 constexpr int VOCES = 8;       // por capa
 constexpr int BLOQUE = 128;    // muestras maximas por llamada a procesa()
 constexpr int MUESTRAS = 8;    // lugares para cantos grabados o cargados
@@ -24,7 +24,8 @@ enum P {
   MODO, GLIDE, ANCHO, PANEO,
   DTIPO, DCANT, CORO, ETIEMPO, ERETRO, EMEZCLA, EBRILLO, RENVIO,
   VEL, BEND, OCTAVA, ETIMBRE, FINO, FUENTE, LUGAR, LIBRE, RESERVA,
-  CANTO, CFIJO, CLAZO, CINI   // canto real de cada ave mezclado con su sonido: cuanto, tono fijo, en lazo, desde donde
+  CANTO, CFIJO, CLAZO, CINI,  // canto del ave: cuanto canto contra osciladores, afinado/libre, repetir rebanada, posicion
+  CMODO, CTAM, CDENS, CDISP, CREC, CRES2  // forma (tono, nube, rebanadas), tamano del grano, densidad, dispersion, recorrido
 };
 
 // Mezcla de las dos capas y sala compartida
@@ -49,6 +50,8 @@ void doblar(Motor*, float v);          // -1..1
 void vuelo(Motor*, float x, float y);  // panel de vuelo 0..1, 0.5 = sin cambio
 // Carga un canto (mono). Copia los datos; se puede llamar desde otro hilo.
 void cargaMuestra(Motor*, int lugar, const float* datos, int largo, float srOrigen);
+// Cortes (trinos) que el motor encontro en un canto: llena pares inicio,fin (0..1) y regresa cuantos
+int cortes(Motor*, int lugar, float* out, int max);
 int largoMuestra(Motor*, int lugar);
 void procesa(Motor*, float* L, float* R, int n);
 const float* osciloscopio(Motor*);     // 128 valores recientes
